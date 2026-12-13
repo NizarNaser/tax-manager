@@ -71,11 +71,13 @@ npm run build
 pm2 start .next/standalone/server.js \
   --name tax-manager \
   --cwd /var/www/tax-manager \
-  --node-args="--env-file=/var/www/tax-manager/.env"
+  --node-args="--env-file=/var/www/tax-manager/.env --dns-result-order=ipv4first"
 pm2 save
 ```
 
 (Same invocation style as the `lughaty` process — `pm2 show lughaty` to compare.)
+
+`--dns-result-order=ipv4first` is required: this VPS's IPv6 range gets `403 Forbidden` from `googleapis.com`, which breaks Google sign-in (`OAUTH_CALLBACK_ERROR ... 403` in `pm2 logs`).
 
 ## 6. Nginx
 
