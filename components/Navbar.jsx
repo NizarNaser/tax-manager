@@ -120,10 +120,12 @@ export default function Navbar() {
         </div>
       </div>
 
+    </nav>
+
       {/* Mobile Menu */}
       <div
         id="mobile-menu"
-        className={`md:hidden fixed top-[80px] ${isRTL ? "right-0" : "left-0"} h-[calc(100dvh-80px)] w-full bg-[#05070A]/95 backdrop-blur-2xl transform transition-transform duration-500 ease-in-out z-40 border-white/5 ${isRTL ? "border-l" : "border-r"} ${mobileMenuOpen ? "translate-x-0" : isRTL ? "translate-x-full" : "-translate-x-full"
+        className={`md:hidden fixed top-[80px] ${isRTL ? "right-0" : "left-0"} h-[calc(100dvh-80px)] w-full bg-[#05070A] shadow-2xl overflow-y-auto transform transition-transform duration-500 ease-in-out z-40 border-white/5 ${isRTL ? "border-l" : "border-r"} ${mobileMenuOpen ? "translate-x-0" : isRTL ? "translate-x-full" : "-translate-x-full"
           } ${mobileMenuOpen ? "" : "pointer-events-none"}`}
         {...(!mobileMenuOpen && { inert: "" })}
       >
@@ -172,7 +174,6 @@ export default function Navbar() {
           </div>
         </div>
       </div>
-    </nav>
     <div className="h-20" aria-hidden="true" />
     </>
   );
