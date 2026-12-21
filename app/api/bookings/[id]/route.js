@@ -26,7 +26,7 @@ export const PUT = route(async (req, { id }) => {
   // bookings created from an invoice payment change only via the invoice (payment date)
   if (b.salesInvoiceId) throw new HttpError(409, "booking_linked_to_invoice");
   if (b.status !== "active") throw new HttpError(409, "booking_not_editable");
-  const { confirmDuplicate, ...data } = await parseBookingInput(company, await readJson(req));
+  const { confirmDuplicate, ...data } = await parseBookingInput(company, await readJson(req), b.category);
   void confirmDuplicate;
   const before = b.toJSON();
   await b.update({ ...data, legacy: false });

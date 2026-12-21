@@ -124,6 +124,7 @@ beforeAll(async () => {
     dashboard: await import("../app/api/dashboard/route.js"),
     gobd: await import("../app/api/export/gobd/route.js"),
     datev: await import("../app/api/export/datev/route.js"),
+    categories: await import("../app/api/v1/categories/route.js"),
     audit: await import("../app/api/audit/route.js"),
     models: await import("../models/index.js"),
     uploadsLib: await import("../lib/uploads.js"),
@@ -466,6 +467,47 @@ describe("stage 1.1: feature matrix in the API", () => {
   });
 });
 
+describe("stage 1.2: categories", () => {
+  it("owners add own categories that inherit the mapping and can be archived", async () => {
+    as("i@test.de");
+    const list = await call(R.categories.GET, { company: companyI });
+    expect(list.status).toBe(200);
+    expect(list.data.categories.find((c) => c.key === "shipping")).toMatchObject({ type: "expense", euerKz: "183", skr03: "4730", skr04: "6740" });
+    expect((await call(R.categories.POST, { method: "POST", body: { type: "expense", label: "Etsy Gebühren", base: "nope" }, company: companyI })).status).toBe(400);
+    expect((await call(R.categories.POST, { method: "POST", body: { type: "expense", label: "Etsy", base: "marketplace_fees", skr03: "12" }, company: companyI })).status).toBe(400);
+    const c = await call(R.categories.POST, { method: "POST", body: { type: "expense", label: "Etsy Gebühren", base: "marketplace_fees", skr03: "4761" }, company: companyI });
+    expect(c.status).toBe(201);
+    expect(c.data.key).toBe("c_1");
+    expect((await call(R.categories.POST, { method: "POST", body: { type: "expense", label: "etsy gebühren", base: "other" }, company: companyI })).data.error).toBe("category_exists");
+    const comp = await call(R.company.GET, { company: companyI });
+    expect(comp.data.profile.categories.expense).toContain("c_1");
+    expect(comp.data.profile.customCategories.c_1).toBe("Etsy Gebühren");
+
+    const exp = { type: "expense", category: "c_1", title: "Etsy Abrechnung März", docDate: "2026-03-31", paymentDate: "2026-03-31", amount: "11,90", vatRate: 19 };
+    const b = await call(R.bookings.POST, { method: "POST", body: exp, company: companyI });
+    expect(b.status).toBe(201);
+    const r = await report(companyI, "2026-03-01");
+    expect(r.data.euer.expense.categories.c_1).toBe(1000);
+    expect(r.data.euer.euerLines[183]).toBeGreaterThanOrEqual(1000);
+    const d = await call(R.datev.GET, { url: "/api/export/datev?from=2026-03-01&to=2026-03-31", company: companyI });
+    expect(d.data).toContain(";4761;");
+
+    // archived: no new bookings, existing ones stay editable
+    expect((await call(R.categories.PUT, { method: "PUT", body: { key: "c_1", archived: true }, company: companyI })).data.archived).toBe(true);
+    expect((await call(R.bookings.POST, { method: "POST", body: { ...exp, title: "neu", docDate: "2026-04-01", paymentDate: "2026-04-01" }, company: companyI })).status).toBe(400);
+    expect((await call(R.booking.PUT, { method: "PUT", params: { id: b.data.id }, body: { ...exp, title: "Etsy Abrechnung März (korr.)" }, company: companyI })).status).toBe(200);
+    expect((await call(R.company.GET, { company: companyI })).data.profile.categories.expense).not.toContain("c_1");
+    expect((await call(R.categories.PUT, { method: "PUT", body: { key: "c_9", archived: true }, company: companyI })).status).toBe(404);
+  });
+  it("only owners manage categories", async () => {
+    as("i@test.de");
+    await call(R.members.POST, { method: "POST", body: { email: "bk-i@test.de", role: "bookkeeper" }, company: companyI });
+    as("bk-i@test.de");
+    expect((await call(R.categories.GET, { company: companyI })).status).toBe(200);
+    expect((await call(R.categories.POST, { method: "POST", body: { type: "expense", label: "X", base: "other" }, company: companyI })).status).toBe(403);
+  });
+});
+
 describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
   it("nothing of company A is readable or changeable by an outsider", async () => {
     as("a@test.de");
@@ -518,6 +560,9 @@ describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
       ["GET audit", R.audit.GET, {}],
       ["GET gobd", R.gobd.GET, { url: "/api/export/gobd?table=bookings&confirmIncomplete=1" }],
       ["GET datev", R.datev.GET, { url: `/api/export/datev?${q}&confirmIncomplete=1` }],
+      ["GET categories", R.categories.GET, {}],
+      ["POST categories", R.categories.POST, { method: "POST", body: { type: "expense", label: "X", base: "other" } }],
+      ["PUT categories", R.categories.PUT, { method: "PUT", body: { key: "c_1", archived: true } }],
       ["POST select", R.select.POST, { method: "POST", body: { companyId: companyA } }],
     ];
     // outsider with an own company (explicitly selecting A) and outsider without any company

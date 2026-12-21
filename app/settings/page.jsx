@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { useLanguage } from "../../components/LanguageContext";
 import { useCompany } from "../../components/CompanyContext";
 import CompanyForm, { companyToForm } from "../../components/CompanyForm";
+import CategoriesCard from "../../components/CategoriesCard";
 import { Card, PageHeader, Field, inputCls, Button, Badge, ErrorBox, Notice, Spinner } from "../../components/ui";
 import { api } from "../../lib/client";
 import { fmtDateTime } from "../../lib/format";
@@ -88,6 +89,8 @@ export default function SettingsPage() {
         {!isOwner && <div className="mb-4"><Notice color="blue">{t("only_owner_can_edit")}</Notice></div>}
         <CompanyForm key={company.id + company.updatedAt} initial={companyToForm(company)} onSubmit={saveCompany} disabled={!isOwner} />
       </Card>
+
+      <CategoriesCard company={company} t={t} isOwner={isOwner && !company.archived} onChanged={refresh} />
 
       {isOwner && (
         <Card>

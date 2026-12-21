@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../../components/LanguageContext";
 import { useCompany } from "../../components/CompanyContext";
+import { catLabel } from "../../utils/categories";
 import { Card, PageHeader, Field, inputCls, Button, ErrorBox, EmptyState, Notice, Spinner, Badge } from "../../components/ui";
 import { api } from "../../lib/client";
 import { periodRange } from "../../lib/reports";
@@ -78,7 +79,7 @@ export default function ReportsPage() {
     }
     ws.addRow([t("rep_journal")]).font = { bold: true };
     ws.addRow([t("doc_date"), t("payment_date"), t("type"), t("category"), t("title"), t("net"), t("vat"), t("gross")]);
-    report.journal.forEach((b) => ws.addRow([b.docDate, b.paymentDate || "", t(b.type), t(`cat_${b.category}`), b.title, dec(b.netCents), dec(b.vatCents), dec(b.grossCents)]));
+    report.journal.forEach((b) => ws.addRow([b.docDate, b.paymentDate || "", t(b.type), catLabel(company, b.category, t), b.title, dec(b.netCents), dec(b.vatCents), dec(b.grossCents)]));
     ws.addRow([]);
     ws.addRow(["Keine Steuerberatung. Die Verantwortung für korrekte Buchführung liegt beim Unternehmer."]);
     ws.getColumn(1).width = 45; ws.getColumn(2).width = 18; ws.getColumn(5).width = 35;
@@ -160,9 +161,9 @@ export default function ReportsPage() {
           )}
           {report.ustva?.unclassified?.count > 0 && <Notice color="red">{t("ustva_unclassified").replace("{n}", report.ustva.unclassified.count)}</Notice>}
 
-          {tab === "euer" && report.euer && <Euer e={report.euer} m={m} t={t} profile={p} />}
+          {tab === "euer" && report.euer && <Euer e={report.euer} m={m} t={t} profile={p} company={company} />}
           {tab === "ustva" && report.ustva?.available && <Ustva u={report.ustva} m={m} t={t} />}
-          {tab === "journal" && <Journal rows={report.journal} m={m} t={t} language={language} />}
+          {tab === "journal" && <Journal rows={report.journal} m={m} t={t} language={language} company={company} />}
           {tab === "corporate" && report.corporate && <Corporate c={report.corporate} m={m} t={t} />}
           {tab === "export" && canExport && <Exports period={period} t={t} profile={p} incomplete={incomplete} />}
         </div>
@@ -184,7 +185,7 @@ function euerRows(e, t) {
   return rows;
 }
 
-function Euer({ e, m, t, profile }) {
+function Euer({ e, m, t, profile, company }) {
   if (e.count === 0 && e.unpaidCount === 0) return <EmptyState>{t("no_data_period")}</EmptyState>;
   return (
     <Card>
@@ -208,7 +209,7 @@ function Euer({ e, m, t, profile }) {
           {Object.keys(e.expense.categories).length > 0 && (
             <details className="mt-3 text-sm text-slate-400">
               <summary className="cursor-pointer">{t("by_category")}</summary>
-              <ul className="mt-2 space-y-1">{Object.entries(e.expense.categories).map(([c, v]) => <li key={c} className="flex justify-between"><span>{t(`cat_${c}`)}</span><span>{m(v)}</span></li>)}</ul>
+              <ul className="mt-2 space-y-1">{Object.entries(e.expense.categories).map(([c, v]) => <li key={c} className="flex justify-between"><span>{catLabel(company, c, t)}</span><span>{m(v)}</span></li>)}</ul>
             </details>
           )}
         </section>
@@ -216,9 +217,24 @@ function Euer({ e, m, t, profile }) {
       <div className="mt-6 pt-4 border-t border-white/10 flex justify-between text-xl font-black text-white">
         <span>{profile.euerAllowed ? t("profit") : t("surplus_preliminary")}</span><span>{m(e.profit)}</span>
       </div>
+      {profile.euerAllowed && Object.keys(e.euerLines || {}).length > 0 && (
+        <details className="mt-6 text-sm">
+          <summary className="cursor-pointer font-bold text-slate-300">{t("euer_lines_title")}</summary>
+          <table className="mt-3 w-full text-slate-300">
+            <thead><tr className="text-xs text-slate-500"><th className="text-start py-1">{t("euer_kz")}</th><th className="text-end py-1">{t("amount")}</th></tr></thead>
+            <tbody>
+              {Object.entries(e.euerLines).sort(([a], [b]) => Number(a) - Number(b)).map(([kz, v]) => (
+                <tr key={kz} className="border-t border-white/5"><td className="py-1">Kz {kz}</td><td className="py-1 text-end">{m(v)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-slate-500">{t("euer_lines_note")}</p>
+        </details>
+      )}
       <div className="mt-4 space-y-2 text-xs text-slate-500">
         <p>{t("by_payment_date_note")}</p>
         {e.unpaidCount > 0 && <p>{t("unpaid_excluded").replace("{n}", e.unpaidCount)}</p>}
+        {e.expense.nonDeductible > 0 && <p>{t("non_deductible_note").replace("{a}", m(e.expense.nonDeductible))}</p>}
         {e.assetCandidates.length > 0 && <Notice>{t("gwg_warning").replace("{n}", e.assetCandidates.length)}</Notice>}
         <p>{t("no_income_tax_note")}</p>
       </div>
@@ -253,7 +269,7 @@ function Ustva({ u, m, t }) {
   );
 }
 
-function Journal({ rows, m, t, language }) {
+function Journal({ rows, m, t, language, company }) {
   if (!rows.length) return <EmptyState>{t("no_data_period")}</EmptyState>;
   return (
     <div className="glass rounded-3xl border border-white/5 overflow-x-auto">
@@ -267,7 +283,7 @@ function Journal({ rows, m, t, language }) {
             <tr key={b.id}>
               <td className="p-3">{fmtDate(b.docDate, language)}</td><td className="p-3">{fmtDate(b.paymentDate, language)}</td>
               <td className="p-3 text-white">{b.title} <span className={b.type === "income" ? "text-green-400" : "text-red-400"}>({t(b.type)})</span></td>
-              <td className="p-3 text-slate-400">{t(`cat_${b.category}`)}</td>
+              <td className="p-3 text-slate-400">{catLabel(company, b.category, t)}</td>
               <td className="p-3 text-end">{m(b.netCents)}</td><td className="p-3 text-end">{m(b.vatCents)}</td><td className="p-3 text-end font-bold text-white">{m(b.grossCents)}</td>
             </tr>
           ))}

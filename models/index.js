@@ -84,6 +84,8 @@ export const Company = sequelize.define("Company", {
   archivedAt: DataTypes.DATE,
   // changes of taxMode / legalForm after the first issued invoice: [{ from, taxMode, legalForm }]
   profileHistory: json("profileHistory", []),
+  // own booking categories: [{ key: "c_xxx", type, label, base, skr03?, skr04?, archived? }]
+  customCategories: json("customCategories", []),
 });
 
 export const ROLES = ["owner", "bookkeeper", "tax_advisor", "viewer"];

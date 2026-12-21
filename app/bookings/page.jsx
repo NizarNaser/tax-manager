@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "../../components/LanguageContext";
 import { useCompany } from "../../components/CompanyContext";
+import { catLabel } from "../../utils/categories";
 import { Card, PageHeader, Field, inputCls, Button, Badge, ErrorBox, EmptyState, Notice, Spinner } from "../../components/ui";
 import { api } from "../../lib/client";
 import { fmtMoney, fmtDate, minorToInput, todayIso } from "../../lib/format";
@@ -165,7 +166,7 @@ function Bookings() {
               </Field>
               <Field label={t("category")} htmlFor="b-cat" required>
                 <select id="b-cat" className={inputCls} value={form.category} onChange={(e) => set("category", e.target.value)}>
-                  {categories.map((c) => <option key={c} value={c} className="bg-[#05070A]">{t(`cat_${c}`)}</option>)}
+                  {categories.map((c) => <option key={c} value={c} className="bg-[#05070A]">{catLabel(company, c, t)}</option>)}
                 </select>
               </Field>
               <Field label={t("title")} htmlFor="b-title" required>
@@ -350,7 +351,7 @@ function Bookings() {
                       {b.lockedAt && <Badge color="blue">{t("locked")}</Badge>}
                     </div>
                   </td>
-                  <td className="p-4 text-slate-400">{t(`cat_${b.category}`)}</td>
+                  <td className="p-4 text-slate-400">{catLabel(company, b.category, t)}</td>
                   <td className="p-4 text-end font-bold text-white whitespace-nowrap">{fmtMoney(b.grossCents, cur, language)}</td>
                   <td className="p-4 text-end text-slate-400 whitespace-nowrap">{b.vatRate === null ? "?" : `${fmtMoney(b.vatCents, cur, language)} (${Number(b.vatRate)} %)`}</td>
                   <td className="p-4">
