@@ -42,4 +42,10 @@ jobs:
           key: kosit-1.6.3-xrechnung-3.0.2-2026-08-31
       - name: XRechnung validation (KoSIT)
         run: scripts/kosit-validate.sh
-      - run: npm run build
+      - name: Build
+        run: npm run build
+        env: # the build only needs the variables to exist; no connection is made
+          DB_NAME: build
+          DB_USER: build
+          NEXTAUTH_SECRET: build
+          NEXTAUTH_URL: http://localhost:3000
