@@ -60,17 +60,27 @@ export default function PrivacyPage() {
           und ein Cookie mit der zuletzt gewählten Firma. Die gewählte Sprache wird lokal in Ihrem Browser gespeichert. Ein Cookie-Banner ist daher nicht erforderlich.</p>
       </Section>
 
-      <Section title="7. Speicherdauer">
+      <Section title="7. Kontaktformular und WhatsApp">
+        <p>Wenn Sie uns über das Kontaktformular schreiben, verarbeiten wir Name, E-Mail-Adresse, Betreff und Nachricht, um Ihre Anfrage zu beantworten
+          (Art. 6 Abs. 1 lit. a und lit. b DSGVO). Ihre IP-Adresse wird dabei nicht gespeichert. Die Nachricht wird in unserer Datenbank gespeichert und
+          per E-Mail an uns weitergeleitet{v.MAIL_PROVIDER ? <> (E-Mail-Versand über {v.MAIL_PROVIDER})</> : null}. Sie können Ihre Einwilligung jederzeit
+          per E-Mail widerrufen. Nachrichten werden nach 12 Monaten automatisch gelöscht.</p>
+        <p>Der WhatsApp-Button ist ein einfacher Link. Erst wenn Sie ihn anklicken, werden Sie zu WhatsApp (WhatsApp Ireland Ltd., Meta) weitergeleitet;
+          dort gelten die Datenschutzbestimmungen von WhatsApp. Beim bloßen Aufruf unserer Seite werden keine Daten an WhatsApp übertragen.</p>
+      </Section>
+
+      <Section title="8. Speicherdauer">
         <ul className="list-disc ps-6 space-y-1">
           <li>Kontodaten: bis zur Löschung Ihres Kontos.</li>
           <li>Buchungsbelege, Rechnungen und Buchungen: 8 Jahre; Handels- und Geschäftsbriefe: 6 Jahre; Bücher und Abschlüsse: 10 Jahre (§ 147 AO).
             Die Frist beginnt mit dem Schluss des Kalenderjahres der Entstehung.</li>
           <li>Änderungsprotokoll: so lange wie die zugehörigen Buchhaltungsdaten.</li>
+          <li>Nachrichten aus dem Kontaktformular: 12 Monate.</li>
           <li>Server-Logs: {logDays} Tage.</li>
         </ul>
       </Section>
 
-      <Section title="8. Ihre Rechte">
+      <Section title="9. Ihre Rechte">
         <p>Sie haben das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20)
           und Widerspruch (Art. 21 DSGVO) sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO).</p>
         <p>In den Einstellungen können Sie Ihre Daten jederzeit selbst <b>exportieren</b> („Meine Daten exportieren“, JSON) und Ihr <b>Konto löschen</b>.

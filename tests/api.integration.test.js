@@ -76,6 +76,7 @@ beforeAll(async () => {
     gobd: await import("../app/api/export/gobd/route.js"),
     audit: await import("../app/api/audit/route.js"),
     account: await import("../app/api/account/route.js"),
+    contact: await import("../app/api/contact/route.js"),
     models: await import("../models/index.js"),
   });
 });
@@ -381,5 +382,36 @@ describe("P4: account deletion", () => {
     expect(r.data.deletedCompanies).toBe(1);
     expect(await R.models.Company.findByPk(c.data.id)).toBe(null);
     expect(await R.models.User.findOne({ where: { email: "d@test.de" } })).toBe(null);
+  });
+});
+
+describe("public contact form", () => {
+  const msg = { name: "Erika Muster", email: "erika@example.com", subject: "Frage", message: "Wie exportiere ich DATEV?", consent: true };
+  const ip = (n) => ({ "x-real-ip": `10.0.0.${n}` });
+  it("stores a valid message without login and without IP address", async () => {
+    as(null);
+    const r = await call(R.contact.POST, { method: "POST", body: msg, headers: ip(1) });
+    expect(r.status).toBe(201);
+    const row = await R.models.ContactMessage.findOne({ where: { email: "erika@example.com" } });
+    expect(row.message).toBe(msg.message);
+    expect(row.emailed).toBe(false); // no SMTP configured in tests
+    expect(Object.keys(row.toJSON())).not.toContain("ip");
+  });
+  it("rejects missing consent, short messages, markup in the name and foreign origins", async () => {
+    as(null);
+    expect((await call(R.contact.POST, { method: "POST", body: { ...msg, consent: false }, headers: ip(2) })).status).toBe(400);
+    expect((await call(R.contact.POST, { method: "POST", body: { ...msg, message: "kurz" }, headers: ip(2) })).status).toBe(400);
+    expect((await call(R.contact.POST, { method: "POST", body: { ...msg, name: "<b>x</b>" }, headers: ip(2) })).status).toBe(400);
+    expect((await call(R.contact.POST, { method: "POST", body: { ...msg, email: "nope" }, headers: ip(2) })).status).toBe(400);
+    expect((await call(R.contact.POST, { method: "POST", body: msg, headers: { ...ip(3), origin: "https://evil.example" } })).status).toBe(403);
+  });
+  it("silently drops honeypot submissions and rate-limits per IP", async () => {
+    as(null);
+    const before = await R.models.ContactMessage.count();
+    expect((await call(R.contact.POST, { method: "POST", body: { ...msg, website: "http://spam" }, headers: ip(4) })).status).toBe(200);
+    expect(await R.models.ContactMessage.count()).toBe(before);
+    const codes = [];
+    for (let i = 0; i < 6; i++) codes.push((await call(R.contact.POST, { method: "POST", body: msg, headers: ip(5) })).status);
+    expect(codes).toEqual([201, 201, 201, 201, 201, 429]);
   });
 });

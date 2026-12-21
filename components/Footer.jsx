@@ -14,6 +14,8 @@ export default function Footer() {
         )}
       </p>
       <div className="flex items-center justify-center gap-4 flex-wrap px-4">
+        <Link href="/contact" className="hover:text-slate-300">{t("contact")}</Link>
+        <span aria-hidden="true">·</span>
         <Link href="/privacy" className="hover:text-slate-300">{t("privacy")}</Link>
         <span aria-hidden="true">·</span>
         <Link href="/terms" className="hover:text-slate-300">{t("terms")}</Link>

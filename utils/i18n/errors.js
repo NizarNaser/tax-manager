@@ -1,5 +1,7 @@
 // [de, en, ar, fr, uk, ru]
 export const errors = {
+  err_consent_required: ["Bitte stimmen Sie der Datenverarbeitung zu.", "Please agree to the data processing.", "يرجى الموافقة على معالجة البيانات.", "Veuillez accepter le traitement des données.", "Будь ласка, погодьтеся на обробку даних.", "Пожалуйста, согласитесь на обработку данных."],
+  err_message_too_short: ["Die Nachricht ist zu kurz (mindestens 10 Zeichen).", "The message is too short (at least 10 characters).", "الرسالة قصيرة جداً (10 أحرف على الأقل).", "Le message est trop court (au moins 10 caractères).", "Повідомлення закоротке (щонайменше 10 символів).", "Сообщение слишком короткое (минимум 10 символов)."],
   err_missing: ["fehlt", "missing", "مفقود", "manquant", "відсутнє", "отсутствует"],
   err_unauthorized: ["Bitte melden Sie sich an.", "Please sign in.", "يرجى تسجيل الدخول.", "Veuillez vous connecter.", "Увійдіть, будь ласка.", "Пожалуйста, войдите."],
   err_account_deleted: ["Dieses Konto wurde gelöscht.", "This account was deleted.", "تم حذف هذا الحساب.", "Ce compte a été supprimé.", "Акаунт видалено.", "Аккаунт удалён."],

@@ -279,6 +279,20 @@ export const AppMeta = sequelize.define(
   { tableName: "AppMeta" }
 );
 
+// Messages from the public contact form. No IP address is stored (data minimisation).
+export const ContactMessage = sequelize.define(
+  "ContactMessage",
+  {
+    name: { type: DataTypes.STRING(100), allowNull: false },
+    email: { type: DataTypes.STRING(200), allowNull: false },
+    subject: DataTypes.STRING(150),
+    message: { type: DataTypes.TEXT, allowNull: false },
+    language: DataTypes.STRING(5),
+    emailed: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  },
+  { tableName: "ContactMessages" }
+);
+
 // Associations
 Membership.belongsTo(User, { foreignKey: "userId" });
 Membership.belongsTo(Company, { foreignKey: "companyId" });
