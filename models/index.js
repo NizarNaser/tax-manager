@@ -119,6 +119,34 @@ export const Customer = sequelize.define(
 
 export const INVOICE_STATUSES = ["draft", "issued", "paid", "cancelled"];
 
+// Suppliers (Lieferanten). Never deleted (supplier invoices refer to them), only archived.
+export const Supplier = sequelize.define(
+  "Supplier",
+  {
+    companyId: { type: DataTypes.INTEGER, allowNull: false },
+    name: { type: DataTypes.STRING, allowNull: false },
+    street: DataTypes.STRING,
+    zip: DataTypes.STRING(16),
+    city: DataTypes.STRING,
+    country: { type: DataTypes.STRING(8), allowNull: false, defaultValue: "DE" },
+    vatId: DataTypes.STRING(32),
+    taxNumber: DataTypes.STRING(32),
+    email: DataTypes.STRING(320),
+    iban: DataTypes.STRING(34),
+    bic: DataTypes.STRING(11),
+    customerNumber: DataTypes.STRING(64), // our customer number at the supplier
+    // default tax treatment of purchases: domestic | reverse_charge (§ 13b) | import (outside EU)
+    taxTreatment: { type: DataTypes.STRING(16), allowNull: false, defaultValue: "domestic" },
+    defaultCategory: DataTypes.STRING(32),
+    defaultVatRate: decimal("defaultVatRate", 5, 2, { allowNull: true }),
+    paymentTermDays: DataTypes.INTEGER,
+    notes: DataTypes.TEXT,
+    archived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    createdBy: DataTypes.INTEGER,
+  },
+  { indexes: [{ fields: ["companyId"] }] }
+);
+
 export const SalesInvoice = sequelize.define(
   "SalesInvoice",
   {

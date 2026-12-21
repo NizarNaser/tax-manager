@@ -37,7 +37,12 @@ export default function Navbar() {
   if (!session || pathname.startsWith("/print")) return null;
   // modules depend on the legal form / tax mode (rules registry: features)
   const ownerMode = company?.profile?.features?.owner_accounts;
-  const links = ownerMode ? [...LINKS.slice(0, 3), ["/owner", `nav_owner_${ownerMode}`], ...LINKS.slice(3)] : LINKS;
+  const f = company?.profile?.features || {};
+  const links = LINKS.flatMap((l) => {
+    if (l[0] === "/bookings" && ownerMode) return [l, ["/owner", `nav_owner_${ownerMode}`]];
+    if (l[0] === "/customers" && f.supplier_invoices) return [l, ["/suppliers", "suppliers"]];
+    return [l];
+  });
 
   const onCompanyChange = async (value) => {
     if (value === "new") { router.push("/onboarding?new=1"); return; }

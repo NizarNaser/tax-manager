@@ -126,6 +126,8 @@ beforeAll(async () => {
     datev: await import("../app/api/export/datev/route.js"),
     categories: await import("../app/api/v1/categories/route.js"),
     owner: await import("../app/api/v1/owner-transactions/route.js"),
+    suppliers: await import("../app/api/v1/suppliers/route.js"),
+    supplier: await import("../app/api/v1/suppliers/[id]/route.js"),
     ownerReverse: await import("../app/api/v1/owner-transactions/[id]/reverse/route.js"),
     audit: await import("../app/api/audit/route.js"),
     models: await import("../models/index.js"),
@@ -561,6 +563,34 @@ describe("stage 1.3: owner accounts", () => {
   });
 });
 
+describe("stage 1.4: suppliers", () => {
+  const sup = { name: "Meta Platforms Ireland", street: "4 Grand Canal Sq", zip: "D02", city: "Dublin", country: "IE", vatId: "IE9692928F", taxTreatment: "reverse_charge", defaultCategory: "advertising", defaultVatRate: 0, iban: "DE89 3704 0044 0532 0130 00", bic: "COBADEFFXXX" };
+  it("create, validate, edit and archive (never delete)", async () => {
+    as("i@test.de");
+    for (const bad of [{ ...sup, name: "" }, { ...sup, iban: "DE00123" }, { ...sup, bic: "XX" }, { ...sup, taxTreatment: "magic" }, { ...sup, defaultCategory: "revenue" }, { ...sup, defaultVatRate: 16 }, { ...sup, country: "ZZ" }]) {
+      expect((await call(R.suppliers.POST, { method: "POST", body: bad, company: companyI })).status, JSON.stringify(bad).slice(0, 80)).toBe(400);
+    }
+    const s = await call(R.suppliers.POST, { method: "POST", body: sup, company: companyI });
+    expect(s.status).toBe(201);
+    expect(s.data).toMatchObject({ iban: "DE89370400440532013000", taxTreatment: "reverse_charge", defaultCategory: "advertising" });
+    const u = await call(R.supplier.PUT, { method: "PUT", params: { id: s.data.id }, body: { ...sup, archived: true }, company: companyI });
+    expect(u.data.archived).toBe(true);
+    expect((await call(R.suppliers.GET, { company: companyI })).data.map((x) => x.id)).toContain(s.data.id);
+    expect(R.supplier.DELETE).toBeUndefined();
+    const g = await call(R.gobd.GET, { url: "/api/export/gobd?table=suppliers", company: companyI });
+    expect(g.data).toContain("Meta Platforms Ireland");
+    R.supplierI = s.data.id;
+  });
+  it("not available for e.V. (403); company-scoped", async () => {
+    as("ev@test.de");
+    const c = await call(R.companies.POST, { method: "POST", body: { ...ku, legalName: "Verein", legalForm: "ev", taxMode: "regel_soll" } });
+    expect(c.status).toBe(201);
+    expect((await call(R.suppliers.GET, { company: c.data.id })).data.error).toBe("feature_not_available_for_profile");
+    as("a@test.de");
+    expect((await call(R.supplier.GET, { params: { id: R.supplierI }, company: companyA })).status).toBe(404);
+  });
+});
+
 describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
   it("nothing of company A is readable or changeable by an outsider", async () => {
     as("a@test.de");
@@ -572,7 +602,7 @@ describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
       return fd;
     };
     const upKey = (await call(R.uploads.POST, { method: "POST", form: await upFd(), company: companyA })).data.url.replace("/api/uploads/", "");
-    const counts = async () => Promise.all([R.models.Booking.count({ where: { companyId: companyA } }), R.models.SalesInvoice.count({ where: { companyId: companyA } }), R.models.Customer.count({ where: { companyId: companyA } }), R.models.Membership.count({ where: { companyId: companyA } }), R.models.OwnerTransaction.count({ where: { companyId: companyA } })]);
+    const counts = async () => Promise.all([R.models.Booking.count({ where: { companyId: companyA } }), R.models.SalesInvoice.count({ where: { companyId: companyA } }), R.models.Customer.count({ where: { companyId: companyA } }), R.models.Membership.count({ where: { companyId: companyA } }), R.models.OwnerTransaction.count({ where: { companyId: companyA } }), R.models.Supplier.count({ where: { companyId: companyA } })]);
     const before = await counts();
 
     const q = "from=2026-01-01&to=2026-12-31";
@@ -619,6 +649,10 @@ describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
       ["GET owner", R.owner.GET, {}],
       ["POST owner", R.owner.POST, { method: "POST", body: { kind: "loan_received", partner: "X", date: "2026-03-10", amount: "1" } }],
       ["POST owner reverse", R.ownerReverse.POST, { method: "POST", params: { id: 1 }, body: {} }],
+      ["GET suppliers", R.suppliers.GET, {}],
+      ["POST suppliers", R.suppliers.POST, { method: "POST", body: { name: "X" } }],
+      ["GET supplier", R.supplier.GET, { params: { id: 1 } }],
+      ["PUT supplier", R.supplier.PUT, { method: "PUT", params: { id: 1 }, body: { name: "X" } }],
       ["POST select", R.select.POST, { method: "POST", body: { companyId: companyA } }],
     ];
     // outsider with an own company (explicitly selecting A) and outsider without any company

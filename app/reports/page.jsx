@@ -324,7 +324,7 @@ function Exports({ period, t, profile, incomplete }) {
   const blocked = incomplete > 0 && !accept;
   const q = `from=${period.from}&to=${period.to}${incomplete > 0 && accept ? "&confirmIncomplete=1" : ""}`;
   const linkCls = `px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10 ${blocked ? "pointer-events-none opacity-40" : ""}`;
-  const tables = ["bookings", "invoices", "invoice_lines", ...(profile.features?.owner_accounts ? ["owner_transactions"] : []), "customers", "audit_log"];
+  const tables = ["bookings", "invoices", "invoice_lines", ...(profile.features?.owner_accounts ? ["owner_transactions"] : []), "customers", ...(profile.features?.supplier_invoices ? ["suppliers"] : []), "audit_log"];
   return (
     <Card className="space-y-6">
       {incomplete > 0 && (
@@ -338,7 +338,7 @@ function Exports({ period, t, profile, incomplete }) {
         <p className="text-sm text-slate-400 mb-3">{t("gobd_export_desc")}</p>
         <div className="flex flex-wrap gap-2">
           {tables.map((tb) => (
-            <a key={tb} href={`/api/export/gobd?table=${tb}${["customers", "audit_log"].includes(tb) ? "" : `&${q}`}`} aria-disabled={tb === "bookings" && blocked} className={tb === "bookings" ? linkCls : linkCls.replace("pointer-events-none opacity-40", "")}>
+            <a key={tb} href={`/api/export/gobd?table=${tb}${["customers", "suppliers", "audit_log"].includes(tb) ? "" : `&${q}`}`} aria-disabled={tb === "bookings" && blocked} className={tb === "bookings" ? linkCls : linkCls.replace("pointer-events-none opacity-40", "")}>
               {t(`tbl_${tb}`)} (CSV)
             </a>
           ))}
