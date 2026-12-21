@@ -10,3 +10,5 @@ export const POST = route(async (req, { id }) => {
   const inv = await markInvoicePaid({ company, user, id: Number(id) || 0, paidAt });
   return json({ id: inv.id, status: inv.status, paidAt: inv.paidAt });
 });
+
+export const dynamic = "force-dynamic";

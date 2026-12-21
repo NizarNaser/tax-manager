@@ -22,3 +22,5 @@ export const GET = route(async (req, { id }) => {
     },
   });
 });
+
+export const dynamic = "force-dynamic";

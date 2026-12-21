@@ -33,3 +33,5 @@ export const POST = route(async (req) => {
   await b.reload({ include: [Upload] });
   return json(bookingView(b), 201);
 });
+
+export const dynamic = "force-dynamic";

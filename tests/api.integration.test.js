@@ -47,9 +47,9 @@ beforeAll(async () => {
   await conn.query(`CREATE DATABASE \`${process.env.DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await conn.query(`USE \`${process.env.DB_NAME}\``);
   // Legacy schema of the previous single-user version, with data to migrate
-  await conn.query(fs.readFileSync("database/legacy_schema_v1.sql", "utf8").replace(/--.*$/gm, ""), []).catch(async () => {
-    for (const stmt of fs.readFileSync("database/legacy_schema_v1.sql", "utf8").replace(/--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean)) await conn.query(stmt);
-  });
+  for (const stmt of fs.readFileSync("database/legacy_schema_v1.sql", "utf8").replace(/--.*$/gm, "").split(";").map((x) => x.trim()).filter(Boolean)) {
+    await conn.query(stmt);
+  }
   await conn.query("INSERT INTO Settings (userId, companyName, vatRate, corporateTaxRate, country, currency, createdAt, updatedAt) VALUES ('old@test.de', 'Altfirma', 19, 15, 'Deutschland', 'EUR', NOW(), NOW())");
   await conn.query("INSERT INTO Invoices (userId, type, title, amount, date, createdAt, updatedAt) VALUES ('old@test.de', 'income', 'Alt 1', 119.5, '2025-05-01', NOW(), NOW()), ('old@test.de', 'expense', 'Alt 2', -50, '2025-05-02', NOW(), NOW())");
   await conn.end();
@@ -278,7 +278,7 @@ describe("P1/P2: invoices", () => {
     const ids = [];
     for (let i = 0; i < 12; i++) ids.push((await call(R.invoices.POST, { method: "POST", body: draft(customerA), company: companyA })).data.id);
     const results = await Promise.all(ids.map((id) => call(R.issue.POST, { method: "POST", params: { id }, body: {}, company: companyA })));
-    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect(results.filter((r) => r.status !== 200).map((r) => [r.status, r.data])).toEqual([]);
     const numbers = results.map((r) => r.data.number).sort();
     expect(numbers).toEqual(Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(4, "0")}`));
     // company B has its own sequence
@@ -324,7 +324,16 @@ describe("P1/P2: invoices", () => {
     expect(rep.status).toBe(200);
     expect(rep.data.euer.mode).toBe("pre_accounting");
     expect(rep.data.euer.income.taxable_net).toBe(20000);
-    expect(rep.data.ustva.kz[81]).toBe(11 * 20000); // 12 issued − 1 cancelled
+    // Soll taxation: VAT arises in the month of the service (31.05.), §13 UStG;
+    // the cancellation is corrected in the month of the credit note (= today), §17 UStG.
+    expect(rep.data.ustva.kz[81]).toBe(0);
+    const may = await call(R.reports.GET, { url: "/api/reports?from=2026-05-01&to=2026-05-31", company: companyA });
+    expect(may.data.ustva.kz[81]).toBe(12 * 20000);
+    const now = new Date();
+    const m0 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+    const m1 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    const cur = await call(R.reports.GET, { url: `/api/reports?from=${m0}&to=${m1}`, company: companyA });
+    expect(cur.data.ustva.kz[81]).toBe(-20000);
     expect(rep.data.corporate).not.toBe(null);
     const noPeriod = await call(R.reports.GET, { url: "/api/reports", company: companyA });
     expect(noPeriod.status).toBe(400);
@@ -354,7 +363,7 @@ describe("P2: audit log", () => {
     as("a@test.de");
     const a = await call(R.audit.GET, { company: companyA });
     expect(a.status).toBe(200);
-    expect(a.data.verification.ok).toBe(true);
+    expect(a.data.verification).toMatchObject({ ok: true });
     expect(a.data.entries.length).toBeGreaterThan(10);
     const row = await R.models.AuditLog.findOne({ where: { companyId: companyA } });
     await expect(row.update({ action: "tampered" })).rejects.toThrow(/append-only/);

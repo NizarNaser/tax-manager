@@ -16,3 +16,5 @@ export const GET = route(async (req) => {
     selectedCompanyId: selected?.companyId || null,
   });
 });
+
+export const dynamic = "force-dynamic";

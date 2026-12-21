@@ -9,3 +9,5 @@ export const POST = route(async (req, { id }) => {
   const credit = await cancelInvoice({ company, user, id: Number(id) || 0, reason });
   return json({ creditNoteId: credit.id, number: credit.number }, 201);
 });
+
+export const dynamic = "force-dynamic";

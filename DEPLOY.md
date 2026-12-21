@@ -1,19 +1,22 @@
 # Deploying tax-manager to the VPS (MySQL)
 
-The app now uses **MySQL** (via Sequelize) instead of MongoDB. It's deployed the same way the other apps on this VPS are: **PM2** running Next's standalone server, behind a shared **Nginx** config, with a **MySQL** database local to the box. There is no control panel involved — everything is plain Ubuntu, managed over SSH as root.
+The app now uses **MySQL** (via Sequelize) instead of MongoDB. It's deployed the same way the other apps on this VPS are: **PM2** running Next's standalone server, behind a shared **Nginx** config, with a **MySQL** database local to the box. There is no control panel involved — everything is plain Ubuntu, managed over SSH.
+
+- Host: **OVH** VPS, login `ssh ubuntu@151.80.152.224` (user `ubuntu`, use `sudo` for system commands)
 
 - Domain: `https://tax-manager.lughaty.cloud`
-- VPS IP: `179.198.218.225`
+- VPS IP: `151.80.152.224`
 - App port: `3004` (lughaty=3001, flexjob=3002, talker=3003 — already in use)
 - App path on server: `/var/www/tax-manager`
 
 ## 1. DNS
 
-Add an **A record** for `tax-manager.lughaty.cloud` → `179.198.218.225` wherever `lughaty.cloud`'s DNS is managed. Each subdomain here has its own A record and its own Let's Encrypt certificate (no wildcard), matching how `talker.lughaty.cloud` is set up.
+Add an **A record** for `tax-manager.lughaty.cloud` → `151.80.152.224` wherever `lughaty.cloud`'s DNS is managed. Each subdomain here has its own A record and its own Let's Encrypt certificate (no wildcard), matching how `talker.lughaty.cloud` is set up.
 
 ## 2. Get the code onto the server
 
 ```bash
+sudo mkdir -p /var/www && sudo chown ubuntu:ubuntu /var/www
 cd /var/www
 git clone https://github.com/NizarNaser/tax-manager.git tax-manager
 cd tax-manager
@@ -22,15 +25,15 @@ cd tax-manager
 ## 3. MySQL database
 
 ```bash
-mysql -e "CREATE DATABASE tax_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -e "CREATE USER 'tax_manager'@'localhost' IDENTIFIED BY 'STRONG_PASSWORD_HERE';"
-mysql -e "GRANT ALL PRIVILEGES ON tax_manager.* TO 'tax_manager'@'localhost'; FLUSH PRIVILEGES;"
-echo 'STRONG_PASSWORD_HERE' > /root/.dbpw/tax_manager
+sudo mysql -e "CREATE DATABASE tax_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+sudo mysql -e "CREATE USER 'tax_manager'@'localhost' IDENTIFIED BY 'STRONG_PASSWORD_HERE';"
+sudo mysql -e "GRANT ALL PRIVILEGES ON tax_manager.* TO 'tax_manager'@'localhost'; FLUSH PRIVILEGES;"
+# keep the password in .env only (step 4)
 ```
 
 (Same naming convention as the other apps on this box: database and user both named after the app, no account prefix.)
 
-Tables are created automatically on first connection (`sequelize.sync()` in [lib/db.js](lib/db.js)). To pre-create them instead, import [database/schema.sql](database/schema.sql) with `mysql tax_manager < database/schema.sql`.
+Tables are created automatically on first connection (`sequelize.sync()` in [lib/db.js](lib/db.js)), then the data migrations in [lib/migrations.js](lib/migrations.js) run once. Do not import [database/legacy_schema_v1.sql](database/legacy_schema_v1.sql): it is the old v1 schema, kept only for the migration test.
 
 ## 4. `.env`
 
@@ -52,7 +55,21 @@ DB_PASSWORD=<same password as step 3>
 
 PORT=3004
 UPLOADS_DIR=/var/www/tax-manager/uploads
+
+# Impressum / Datenschutz (see .env.example for the full list)
+OPERATOR_NAME=...
+OPERATOR_STREET=...
+OPERATOR_ZIP_CITY=...
+OPERATOR_COUNTRY=Deutschland
+OPERATOR_EMAIL=...
+OPERATOR_PHONE=...
+OPERATOR_CONTENT_RESPONSIBLE=...
+HOSTING_PROVIDER=OVH SAS, 2 rue Kellermann, 59100 Roubaix, Frankreich
+HOSTING_LOCATION=...
+PRIVACY_UPDATED=...
 ```
+
+Check the legal fields with `npm run check:legal` (exits with an error and lists missing fields).
 
 `PORT` and `UPLOADS_DIR` matter specifically for this deployment style — see the Notes section below.
 
@@ -90,7 +107,7 @@ server { server_name tax-manager.lughaty.cloud; client_max_body_size 25m; locati
 Then:
 
 ```bash
-nginx -t && systemctl reload nginx
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 `nginx -t` first, always — `reload` (not `restart`) so the other sites on this box aren't disrupted.
@@ -100,12 +117,19 @@ nginx -t && systemctl reload nginx
 Once DNS has propagated:
 
 ```bash
-certbot --nginx -d tax-manager.lughaty.cloud
+sudo certbot --nginx -d tax-manager.lughaty.cloud
 ```
 
 Certbot rewrites the block added in step 6 to add the `listen 443 ssl` lines and the matching HTTP→HTTPS redirect block, same as it did for the other domains.
 
 ## 8. Redeploying updates
+
+**Always back up first** (database + uploads):
+
+```bash
+sudo mysqldump --single-transaction tax_manager > ~/backup-tax_manager-$(date +%F-%H%M).sql
+tar czf ~/backup-uploads-$(date +%F-%H%M).tgz -C /var/www/tax-manager uploads
+```
 
 ```bash
 cd /var/www/tax-manager
@@ -117,8 +141,7 @@ pm2 restart tax-manager
 
 ## Notes
 
-- **Why `PORT` and `UPLOADS_DIR` are required, not optional**: Next's generated standalone server (`.next/standalone/server.js`) calls `process.chdir(__dirname)` on boot, so at runtime the process's cwd is always `.next/standalone` — regardless of PM2's `--cwd` setting. Since `next build` recreates `.next` (and therefore `.next/standalone`) from scratch on every deploy, anything written under a `process.cwd()`-relative path would be silently deleted on the next `npm run build`. `UPLOADS_DIR` in [lib/localUpload.js](lib/localUpload.js) points uploads at a fixed absolute path outside `.next` instead, so they survive redeploys. This was verified directly: uploaded a file, ran a full rebuild, confirmed the file and its serving URL still worked afterward.
+- **Why `PORT` and `UPLOADS_DIR` are required, not optional**: Next's generated standalone server (`.next/standalone/server.js`) calls `process.chdir(__dirname)` on boot, so at runtime the process's cwd is always `.next/standalone` — regardless of PM2's `--cwd` setting. Since `next build` recreates `.next` (and therefore `.next/standalone`) from scratch on every deploy, anything written under a `process.cwd()`-relative path would be silently deleted on the next `npm run build`. `UPLOADS_DIR` in [lib/uploads.js](lib/uploads.js) points uploads at a fixed absolute path outside `.next` instead, so they survive redeploys. This was verified directly: uploaded a file, ran a full rebuild, confirmed the file and its serving URL still worked afterward.
 - MongoDB is no longer used; `MONGO_URI` has been removed.
-- Invoice `_id` values are now numeric MySQL auto-increment IDs (still returned as strings in API responses, so the existing frontend code needs no changes).
-- **Image storage**: invoice images and company logos are no longer sent to Cloudinary. They're decoded from the base64 upload and written to `UPLOADS_DIR` ([lib/localUpload.js](lib/localUpload.js)), then served back through [app/api/uploads/[...path]/route.js](app/api/uploads/[...path]/route.js) (deliberately not through Next's static `/public` handling — see the note above on why that would break under standalone output). Back up `UPLOADS_DIR` along with the database.
-- If you have existing data in the old MongoDB that needs migrating, export each collection to JSON and write a one-off script that reads it and calls `Invoice.create(...)` / `Settings.create(...)` against the new MySQL models — ask if you'd like this script written.
+- **Image storage**: invoice images and company logos are no longer sent to Cloudinary. They're decoded from the base64 upload and checked (magic bytes, size, images re-encoded with sharp) and written to `UPLOADS_DIR/<companyId>/<kind>/<uuid>` ([lib/uploads.js](lib/uploads.js)), then served back through [app/api/uploads/[...path]/route.js](app/api/uploads/[...path]/route.js) (deliberately not through Next's static `/public` handling — see the note above on why that would break under standalone output). Back up `UPLOADS_DIR` along with the database.
+- **Upgrade from v1 (single user) to v2 (companies, GoBD)**: on the first start after the update, migration `001_legacy_single_user_to_companies` converts the old `Invoices`/`Settings` tables into users, companies, memberships and bookings (amounts → integer cents), and renames the old tables to `Legacy_Invoices` / `Legacy_Settings` (kept, not deleted). Migrated companies are flagged "needs review": the owner must complete the company profile (legal form, tax number, address) before issuing invoices. Migrated bookings carry `legacy = true` and no VAT rate, because v1 stored only gross amounts.

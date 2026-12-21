@@ -18,3 +18,5 @@ export const PUT = route(async (req) => {
   });
   return json(await companyView(company, role));
 });
+
+export const dynamic = "force-dynamic";

@@ -6,3 +6,5 @@ export const POST = route(async (req, { id }) => {
   const inv = await issueInvoice({ company, user, id: Number(id) || 0 });
   return json({ id: inv.id, number: inv.number, status: inv.status, contentHash: inv.contentHash });
 });
+
+export const dynamic = "force-dynamic";

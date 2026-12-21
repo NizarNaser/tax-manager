@@ -1,7 +1,6 @@
--- tax-manager MySQL schema
--- Import this into the Hostinger database (phpMyAdmin -> select the database -> Import)
--- to pre-create the tables. Not strictly required: the app also creates them
--- automatically on first connection (lib/db.js calls sequelize.sync()).
+-- Legacy schema of tax-manager v1 (single user, float amounts).
+-- Kept only for the migration test. Do NOT import for new installations:
+-- the app creates its own tables on first start (lib/db.js).
 
 CREATE TABLE IF NOT EXISTS `Invoices` (
   `id` int NOT NULL AUTO_INCREMENT,

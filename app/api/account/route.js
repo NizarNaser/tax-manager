@@ -39,3 +39,5 @@ export const DELETE = route(async (req) => {
   });
   return json({ ok: true, ...summary });
 });
+
+export const dynamic = "force-dynamic";

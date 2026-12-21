@@ -17,3 +17,5 @@ export const POST = route(async (req) => {
   await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "company", entityId: company.id, action: "logo", changes: { uploadId: up.id, sha256 } });
   return json({ id: up.id, url: `/api/uploads/${storageKey}` }, 201);
 });
+
+export const dynamic = "force-dynamic";

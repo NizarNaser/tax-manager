@@ -9,3 +9,5 @@ export const GET = route(async (req) => {
   const period = periodSchema.parse({ from: url.searchParams.get("from"), to: url.searchParams.get("to") });
   return json(await buildReport(company, period));
 });
+
+export const dynamic = "force-dynamic";

@@ -29,3 +29,5 @@ export const GET = route(async (req, { path: segments }) => {
     },
   });
 });
+
+export const dynamic = "force-dynamic";

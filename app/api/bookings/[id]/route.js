@@ -35,3 +35,5 @@ export const PUT = route(async (req, { id }) => {
 export const DELETE = route(async () => {
   throw new HttpError(405, "delete_not_allowed_use_reversal");
 });
+
+export const dynamic = "force-dynamic";

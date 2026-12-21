@@ -22,3 +22,5 @@ export const POST = route(async (req, { id }) => {
   });
   return json(result.toJSON(), 201);
 });
+
+export const dynamic = "force-dynamic";

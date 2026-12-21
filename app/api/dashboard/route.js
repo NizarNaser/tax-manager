@@ -32,3 +32,5 @@ export const GET = route(async (req) => {
     kleinunternehmer: report.kleinunternehmer,
   });
 });
+
+export const dynamic = "force-dynamic";

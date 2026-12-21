@@ -27,3 +27,5 @@ export const POST = route(async (req) => {
     einvoice: kind === "einvoice" ? parseEInvoice(buffer.toString("utf8")) : null,
   }, 201);
 });
+
+export const dynamic = "force-dynamic";

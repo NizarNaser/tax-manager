@@ -43,3 +43,5 @@ async function assertAnotherOwner(companyId, exceptUserId) {
   const isOwner = await Membership.count({ where: { companyId, role: "owner", userId: exceptUserId } });
   if (owners - isOwner < 1) throw new HttpError(409, "last_owner");
 }
+
+export const dynamic = "force-dynamic";

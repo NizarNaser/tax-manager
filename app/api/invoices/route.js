@@ -35,3 +35,5 @@ export const POST = route(async (req) => {
   await inv.reload({ include: [{ model: SalesInvoiceLine, as: "lines" }] });
   return json(await invoiceView(inv, company), 201);
 });
+
+export const dynamic = "force-dynamic";

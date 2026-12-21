@@ -19,3 +19,5 @@ export const POST = route(async (req) => {
     "Set-Cookie": `tm_company=${company.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly; Secure`,
   });
 });
+
+export const dynamic = "force-dynamic";

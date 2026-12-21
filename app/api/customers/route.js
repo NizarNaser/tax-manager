@@ -16,3 +16,5 @@ export const POST = route(async (req) => {
   await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "customer", entityId: c.id, action: "create", changes: data });
   return json(c.toJSON(), 201);
 });
+
+export const dynamic = "force-dynamic";
