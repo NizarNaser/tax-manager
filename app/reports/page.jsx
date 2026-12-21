@@ -155,7 +155,7 @@ export default function ReportsPage() {
           {tab === "export" && canExport && <Exports period={period} t={t} profile={p} />}
         </div>
       )}
-      <p className="text-xs text-slate-500" lang="de">Keine Steuerberatung. Die Verantwortung für korrekte Buchführung liegt beim Unternehmer.</p>
+      <p className="text-xs text-slate-500">{t("disclaimer")}</p>
     </div>
   );
 }

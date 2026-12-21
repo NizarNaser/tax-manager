@@ -4,6 +4,9 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Providers from '../components/Providers';
 import './globals.css';
+import { getRequestLang } from '../lib/serverLang';
+import { dirFor } from '../lib/lang';
+import { I18N, LANG_INDEX } from '../utils/i18n';
 
 // next/font downloads the fonts at build time and serves them from our own
 // domain: no request to fonts.googleapis.com / fonts.gstatic.com at runtime.
@@ -62,8 +65,9 @@ const structuredData = {
 };
 
 export default function RootLayout({ children }) {
+    const lang = getRequestLang();
     return (
-        <html lang="de" dir="ltr" className={`${cairo.variable} ${inter.variable}`}>
+        <html lang={lang} dir={dirFor(lang)} className={`${cairo.variable} ${inter.variable}`}>
             <head>
                 <script
                     type="application/ld+json"
@@ -75,9 +79,9 @@ export default function RootLayout({ children }) {
                     href="#main-content"
                     className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-yellow-500 focus:text-black focus:font-bold focus:px-4 focus:py-2 focus:rounded-xl"
                 >
-                    Skip to content
+                    {I18N.skip_to_content[LANG_INDEX[lang]]}
                 </a>
-                <Providers>
+                <Providers initialLanguage={lang}>
                     <Navbar />
                     <main id="main-content" className="flex-grow container mx-auto px-4 py-8 sm:px-6 lg:px-8 relative z-10">
                         {children}

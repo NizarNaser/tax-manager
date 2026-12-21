@@ -1,5 +1,8 @@
 // [de, en, ar, fr, uk, ru]
 export const ui = {
+  skip_to_content: ["Zum Inhalt springen", "Skip to content", "انتقل إلى المحتوى", "Aller au contenu", "Перейти до вмісту", "Перейти к содержимому"],
+  binding_german: ["Dies ist die rechtsverbindliche deutsche Fassung.", "This is a translation for your convenience. Only the German version is legally binding.", "هذه ترجمة للتسهيل فقط، والنسخة الألمانية وحدها هي الملزمة قانونياً.", "Ceci est une traduction fournie à titre indicatif. Seule la version allemande fait foi.", "Це переклад для зручності. Юридично обов'язковою є лише німецька версія.", "Это перевод для удобства. Юридически обязательной является только немецкая версия."],
+  show_german: ["Deutsche Fassung anzeigen", "Show German original", "عرض النص الألماني الأصلي", "Afficher l'original allemand", "Показати німецький оригінал", "Показать немецкий оригинал"],
   contact: ["Kontakt", "Contact", "اتصل بنا", "Contact", "Контакти", "Контакты"],
   contact_desc: ["Fragen, Feedback oder Probleme? Schreiben Sie uns über das Formular oder per WhatsApp.", "Questions, feedback or problems? Write to us using the form or via WhatsApp.", "لديك سؤال أو ملاحظة أو مشكلة؟ راسلنا عبر النموذج أو عبر واتساب.", "Des questions, des remarques ou un problème ? Écrivez-nous via le formulaire ou WhatsApp.", "Питання, відгуки чи проблеми? Напишіть нам через форму або WhatsApp.", "Вопросы, отзывы или проблемы? Напишите нам через форму или WhatsApp."],
   contact_form: ["Nachricht senden", "Send a message", "أرسل رسالة", "Envoyer un message", "Надіслати повідомлення", "Отправить сообщение"],

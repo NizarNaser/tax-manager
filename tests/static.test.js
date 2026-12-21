@@ -58,7 +58,7 @@ describe("translations", () => {
 
 describe("legal pages", () => {
   it("imprint cites § 5 DDG and § 18 MStV, not TMG", () => {
-    const s = fs.readFileSync(path.join(ROOT, "app/imprint/page.jsx"), "utf8");
+    const s = fs.readFileSync(path.join(ROOT, "lib/legal-content/imprint.js"), "utf8");
     expect(s).toContain("§ 5 Digitale-Dienste-Gesetz");
     expect(s).toContain("§ 18 Abs. 2 MStV");
     expect(s).not.toContain("TMG");

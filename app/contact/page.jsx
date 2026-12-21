@@ -1,12 +1,14 @@
 import { legalConfig } from "../../lib/legal";
 import ContactForm from "../../components/ContactForm";
+import { getRequestLang } from "../../lib/serverLang";
+import { I18N, LANG_INDEX } from "../../utils/i18n";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "Kontakt",
-  description: "Kontakt zu TaxManager: Nachricht über das Formular oder per WhatsApp.",
-};
+export function generateMetadata() {
+  const i = LANG_INDEX[getRequestLang()] ?? 1;
+  return { title: I18N.contact[i], description: I18N.contact_desc[i] };
+}
 
 export default function ContactPage() {
   const { values: v } = legalConfig();

@@ -41,7 +41,7 @@ function Onboarding() {
           {created.missingFields.length > 0 && (
             <div className="mt-6"><Notice>{t("missing_fields_before_invoicing")}: {created.missingFields.map((f) => t(`field_${f}`)).join(", ")}</Notice></div>
           )}
-          <p className="text-xs text-slate-500 mt-6" lang="de">Keine Steuerberatung. Die Verantwortung für korrekte Buchführung liegt beim Unternehmer.</p>
+          <p className="text-xs text-slate-500 mt-6">{t("disclaimer")}</p>
           <Button className="mt-6" onClick={() => router.push("/dashboard")}>{t("go_to_dashboard")}</Button>
         </Card>
       </div>

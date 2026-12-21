@@ -5,7 +5,7 @@ import { SessionProvider } from "next-auth/react";
 import { LanguageProvider } from "./LanguageContext";
 import { CompanyProvider } from "./CompanyContext";
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+export default function Providers({ children, initialLanguage }: { children: React.ReactNode; initialLanguage?: string }) {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch((err) => {
@@ -16,7 +16,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionProvider>
-      <LanguageProvider>
+      <LanguageProvider initialLanguage={initialLanguage}>
         <CompanyProvider>{children}</CompanyProvider>
       </LanguageProvider>
     </SessionProvider>
