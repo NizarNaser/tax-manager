@@ -11,7 +11,7 @@ export default function TermsPage() {
       <h1 className="text-3xl font-bold text-white">Nutzungsbedingungen</h1>
       <LegalIncomplete missing={missing} />
       <Section title="1. Anbieter">
-        <p>Anbieter von TaxManager ist {v.OPERATOR_NAME}, {v.OPERATOR_STREET}, {v.OPERATOR_ZIP_CITY} (siehe Impressum).</p>
+        <p>Anbieter von TaxManager ist {[v.OPERATOR_NAME, v.OPERATOR_STREET, v.OPERATOR_ZIP_CITY].filter(Boolean).join(", ")} (siehe Impressum).</p>
       </Section>
       <Section title="2. Leistung: Hilfsmittel zur Buchführung, keine Steuerberatung">
         <p>TaxManager ist ein Hilfsmittel zur Erstellung von Rechnungen, zur Erfassung von Einnahmen und Ausgaben und zur Vorbereitung von Auswertungen

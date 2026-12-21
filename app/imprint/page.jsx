@@ -19,14 +19,12 @@ export default function ImprintPage() {
       <LegalIncomplete missing={missing} />
       <Section title="Diensteanbieter">
         <p>
-          {v.OPERATOR_NAME}{v.OPERATOR_LEGAL_FORM && <>, {v.OPERATOR_LEGAL_FORM}</>}<br />
-          {v.OPERATOR_STREET}<br />
-          {v.OPERATOR_ZIP_CITY}<br />
-          {v.OPERATOR_COUNTRY}
+          {v.OPERATOR_NAME}{v.OPERATOR_LEGAL_FORM && <>, {v.OPERATOR_LEGAL_FORM}</>}
+          {[v.OPERATOR_STREET, v.OPERATOR_ZIP_CITY, v.OPERATOR_COUNTRY].filter(Boolean).map((x) => <span key={x}><br />{x}</span>)}
         </p>
       </Section>
       <Section title="Kontakt">
-        <p>Telefon: {v.OPERATOR_PHONE}<br />E-Mail: <a className="text-yellow-500" href={`mailto:${v.OPERATOR_EMAIL}`}>{v.OPERATOR_EMAIL}</a></p>
+        <p>{v.OPERATOR_PHONE && <>Telefon: {v.OPERATOR_PHONE}<br /></>}E-Mail: <a className="text-yellow-500" href={`mailto:${v.OPERATOR_EMAIL}`}>{v.OPERATOR_EMAIL}</a></p>
       </Section>
       {v.OPERATOR_REPRESENTATIVE && <Section title="Vertreten durch"><p>{v.OPERATOR_REPRESENTATIVE}</p></Section>}
       {v.OPERATOR_REGISTER && <Section title="Registereintrag"><p>{v.OPERATOR_REGISTER}</p></Section>}

@@ -51,7 +51,7 @@ beforeAll(async () => {
     await conn.query(stmt);
   }
   await conn.query("INSERT INTO Settings (userId, companyName, vatRate, corporateTaxRate, country, currency, createdAt, updatedAt) VALUES ('old@test.de', 'Altfirma', 19, 15, 'Deutschland', 'EUR', NOW(), NOW())");
-  await conn.query("INSERT INTO Invoices (userId, type, title, amount, date, createdAt, updatedAt) VALUES ('old@test.de', 'income', 'Alt 1', 119.5, '2025-05-01', NOW(), NOW()), ('old@test.de', 'expense', 'Alt 2', -50, '2025-05-02', NOW(), NOW())");
+  await conn.query("INSERT INTO Invoices (userId, type, title, amount, date, createdAt, updatedAt) VALUES ('old@test.de', 'income', 'Alt 1', 119.5, '2025-05-01', NOW(), NOW()), ('old@test.de', 'expense', 'Alt 2', -50, '2025-05-02', NOW(), NOW()), ('old@test.de', 'income', 'Kaputt', 1e15, '2025-05-03', NOW(), NOW())");
   await conn.end();
   fs.rmSync(process.env.UPLOADS_DIR, { recursive: true, force: true });
 

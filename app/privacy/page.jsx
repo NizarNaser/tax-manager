@@ -20,8 +20,8 @@ export default function PrivacyPage() {
       <LegalIncomplete missing={missing} />
 
       <Section title="1. Verantwortlicher">
-        <p>{v.OPERATOR_NAME}{v.OPERATOR_LEGAL_FORM && `, ${v.OPERATOR_LEGAL_FORM}`}, {v.OPERATOR_STREET}, {v.OPERATOR_ZIP_CITY}, {v.OPERATOR_COUNTRY}<br />
-          E-Mail: {v.OPERATOR_EMAIL} · Telefon: {v.OPERATOR_PHONE}</p>
+        <p>{[v.OPERATOR_NAME + (v.OPERATOR_LEGAL_FORM ? `, ${v.OPERATOR_LEGAL_FORM}` : ""), v.OPERATOR_STREET, v.OPERATOR_ZIP_CITY, v.OPERATOR_COUNTRY].filter(Boolean).join(", ")}<br />
+          E-Mail: {v.OPERATOR_EMAIL}{v.OPERATOR_PHONE && ` · Telefon: ${v.OPERATOR_PHONE}`}</p>
       </Section>
 
       <Section title="2. Welche Daten wir verarbeiten">
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="4. Hosting">
-        <p>Die Anwendung und die Datenbank werden betrieben bei: {v.HOSTING_PROVIDER}. Serverstandort: {v.HOSTING_LOCATION}.
+        <p>Die Anwendung und die Datenbank werden betrieben bei: {v.HOSTING_PROVIDER}. {v.HOSTING_LOCATION && <>Serverstandort: {v.HOSTING_LOCATION}.</>}
           Mit dem Hosting-Anbieter besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO).</p>
       </Section>
 
