@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { dictionary } from "../utils/dictionary";
+import { I18N, LANG_INDEX } from "../utils/i18n";
 
 const LanguageContext = createContext();
 
@@ -26,8 +27,11 @@ export const LanguageProvider = ({ children }) => {
     document.documentElement.lang = lang;
   };
 
+  // New keys live in utils/i18n (one array per key with all six languages);
+  // older keys remain in utils/dictionary.js.
   const t = (key) => {
-    return dictionary[language]?.[key] || dictionary["de"][key] || key;
+    const i = LANG_INDEX[language] ?? 0;
+    return I18N[key]?.[i] || dictionary[language]?.[key] || I18N[key]?.[0] || dictionary.de[key] || key;
   };
 
   return (

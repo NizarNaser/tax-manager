@@ -1,76 +1,46 @@
-import dbConnect from "../../../../lib/db";
-import Invoice from "../../../../models/Invoice";
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../../../lib/authOptions";
-import { serializeInvoice } from "../../../../utils/serialize";
+import { route, json, requireCompany, readJson, HttpError } from "../../../../lib/api/context";
+import { SalesInvoice, SalesInvoiceLine, sequelize } from "../../../../models";
+import { parseDraft, saveDraft, invoiceView } from "../../../../lib/invoiceService";
+import { appendAudit } from "../../../../lib/audit";
 
-export async function GET(req, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-  }
-  const userId = session.user.email;
-  await dbConnect();
-
-  const { id } = await params;
-
-  try {
-    const invoice = await Invoice.findOne({ where: { id, userId } });
-    if (!invoice) {
-      return new Response(JSON.stringify({ message: "Invoice not found" }), { status: 404 });
-    }
-
-    return new Response(JSON.stringify(serializeInvoice(invoice)), { status: 200 });
-  } catch (error) {
-    return new Response(JSON.stringify({ message: error.message }), { status: 500 });
-  }
+async function load(company, id, transaction) {
+  const inv = await SalesInvoice.findOne({
+    where: { id: Number(id) || 0, companyId: company.id },
+    include: [{ model: SalesInvoiceLine, as: "lines" }],
+    transaction,
+    lock: transaction ? transaction.LOCK.UPDATE : undefined,
+  });
+  if (!inv) throw new HttpError(404, "not_found");
+  return inv;
 }
 
-export async function PUT(req, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-  }
-  const userId = session.user.email;
-  await dbConnect();
-  const { id } = await params;
+export const GET = route(async (req, { id }) => {
+  const { company } = await requireCompany(req, "read");
+  return json(await invoiceView(await load(company, id), company));
+});
 
-  try {
-    const data = await req.json();
-    const invoice = await Invoice.findOne({ where: { id, userId } });
+/** Only drafts can be edited. Issued invoices are corrected by cancellation. */
+export const PUT = route(async (req, { id }) => {
+  const { company, user } = await requireCompany(req, "write");
+  const parsed = await parseDraft(company, await readJson(req));
+  await sequelize.transaction(async (t) => {
+    const inv = await load(company, id, t);
+    if (inv.status !== "draft") throw new HttpError(409, "issued_invoice_immutable");
+    await saveDraft(company, user, parsed, inv, t);
+    await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "invoice", entityId: inv.id, action: "update_draft", changes: { grossCents: parsed.totals.grossCents } }, t);
+  });
+  return json(await invoiceView(await load(company, id), company));
+});
 
-    if (!invoice) {
-      return new Response(JSON.stringify({ message: "Invoice not found" }), { status: 404 });
-    }
-
-    await invoice.update(data);
-
-    return new Response(JSON.stringify(serializeInvoice(invoice)), { status: 200 });
-  } catch (error) {
-    return new Response(JSON.stringify({ message: error.message }), { status: 500 });
-  }
-}
-
-export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-  }
-  const userId = session.user.email;
-  await dbConnect();
-  const { id } = await params;
-
-  try {
-    const invoice = await Invoice.findOne({ where: { id, userId } });
-
-    if (!invoice) {
-      return new Response(JSON.stringify({ message: "Invoice not found" }), { status: 404 });
-    }
-
-    await invoice.destroy();
-
-    return new Response(JSON.stringify({ message: "Invoice deleted successfully" }), { status: 200 });
-  } catch (error) {
-    return new Response(JSON.stringify({ message: error.message }), { status: 500 });
-  }
-}
+/** Drafts (no number assigned yet) may be discarded; issued invoices never. */
+export const DELETE = route(async (req, { id }) => {
+  const { company, user } = await requireCompany(req, "write");
+  await sequelize.transaction(async (t) => {
+    const inv = await load(company, id, t);
+    if (inv.status !== "draft") throw new HttpError(409, "issued_invoice_immutable");
+    await SalesInvoiceLine.destroy({ where: { invoiceId: inv.id }, transaction: t });
+    await inv.destroy({ transaction: t });
+    await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "invoice", entityId: inv.id, action: "discard_draft" }, t);
+  });
+  return json({ ok: true });
+});

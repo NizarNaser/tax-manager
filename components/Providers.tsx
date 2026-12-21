@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { SessionProvider } from "next-auth/react";
 import { LanguageProvider } from "./LanguageContext";
+import { CompanyProvider } from "./CompanyContext";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -16,7 +17,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <LanguageProvider>
-        {children}
+        <CompanyProvider>{children}</CompanyProvider>
       </LanguageProvider>
     </SessionProvider>
   );

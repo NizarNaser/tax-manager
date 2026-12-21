@@ -1,98 +1,90 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import InvoiceForm from "../../components/InvoiceForm";
-import InvoiceList from "../../components/InvoiceList";
+import Link from "next/link";
 import { useLanguage } from "../../components/LanguageContext";
+import { useCompany } from "../../components/CompanyContext";
+import { Card, PageHeader, Notice, Spinner, ErrorBox } from "../../components/ui";
+import { api } from "../../lib/client";
+import { fmtMoney } from "../../lib/format";
 
 export default function Dashboard() {
-  const [invoices, setInvoices] = useState([]);
-  const [editingInvoice, setEditingInvoice] = useState(null);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { company } = useCompany();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
-  const fetchInvoices = async () => {
-    try {
-      const res = await fetch("/api/invoices");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to fetch");
-      if (Array.isArray(data)) {
-        setInvoices(data);
-      } else {
-        setInvoices([]);
-      }
-    } catch (error) {
-      console.error("Error fetching invoices:", error);
-      setInvoices([]);
-    }
-  };
+  useEffect(() => {
+    if (!company) return;
+    api("/api/dashboard").then(setData).catch(setError);
+  }, [company]);
 
-  useEffect(() => { fetchInvoices(); }, []);
-
-  const handleAdd = (newInv) => {
-    setInvoices([newInv, ...invoices]);
-  };
-
-  const handleUpdate = (updatedInv) => {
-    setInvoices(invoices.map(inv => inv._id === updatedInv._id ? updatedInv : inv));
-    setEditingInvoice(null);
-  };
-
-  const handleDelete = async (id) => {
-    try {
-      const res = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setInvoices(invoices.filter(inv => inv._id !== id));
-      } else {
-        alert("Fehler beim Löschen der Rechnung");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Fehler beim Löschen der Rechnung");
-    }
-  };
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Spinner />;
+  const c = data.company;
+  const cur = c.currency;
+  const m = (v) => fmtMoney(v, cur, language);
+  const ku = data.kleinunternehmer;
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-12">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-        <div className="text-left w-full">
-          <h1 className="text-4xl md:text-5xl font-black text-white tracking-tight flex items-center justify-start gap-4">
-            {t("dashboard")}
-            <span className="text-yellow-500">{t("central_management")}</span>
-          </h1>
-          <p className="text-slate-400 text-lg mt-2 font-medium">{t("dashboard_desc")}</p>
-        </div>
+    <div className="max-w-7xl mx-auto space-y-8">
+      <PageHeader title={c.displayName || t("dashboard")} subtitle={`${t(`lf_${c.profile.legalForm}`)} · ${t(`tm_${c.taxMode}`)} · ${t("fiscal_year")} ${data.fiscalYear}`}>
+        <Link href="/invoices/new" className="px-5 py-2.5 rounded-xl font-bold text-sm bg-[#F2B824] text-black">{t("new_invoice")}</Link>
+        <Link href="/bookings?new=1" className="px-5 py-2.5 rounded-xl font-bold text-sm bg-white/5 text-white border border-white/10">{t("new_booking")}</Link>
+      </PageHeader>
+
+      <div className="space-y-3">
+        {c.needsReview && <Notice>{t("needs_review")} <Link className="underline" href="/onboarding">{t("review_now")}</Link></Notice>}
+        {data.counts.legacy > 0 && <Notice>{t("legacy_bookings_notice").replace("{n}", data.counts.legacy)}</Notice>}
+        {c.profile.freeMode && <Notice color="blue">{t("notice_country_unsupported")}</Notice>}
+        {c.profile.exportOnly && <Notice color="red">{t("notice_ev_unsupported")}</Notice>}
+        {!c.profile.euerAllowed && !c.profile.freeMode && <Notice color="blue">{t("notice_double_entry")}</Notice>}
+        {c.missingFields.length > 0 && (
+          <Notice>{t("missing_fields_before_invoicing")}: {c.missingFields.map((f) => t(`field_${f}`)).join(", ")} – <Link className="underline" href="/settings">{t("settings")}</Link></Notice>
+        )}
+        {ku && (ku.exceeded || ku.priorYearExceeded) && <Notice color="red">{t("ku_exceeded")}</Notice>}
+        {ku && ku.warn && !ku.exceeded && <Notice>{t("ku_warn").replace("{p}", Math.round(ku.ratio * 100))}</Notice>}
+        {data.warnings.map((w) => <Notice key={w} color={w.startsWith("warn") ? "yellow" : "blue"}>{t(w)}</Notice>)}
       </div>
 
-      <div className="grid grid-cols-1 gap-12">
-        {/* Form Section */}
-        <section className="relative">
-          <div className="absolute -top-6 left-8 bg-yellow-500 text-black px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest z-20 shadow-lg">
-            {editingInvoice ? t("edit_invoice") : t("add_new")}
-          </div>
-          <div className="glass p-8 md:p-12 rounded-[2.5rem] border border-white/5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-yellow-500/5 blur-[100px] -z-10"></div>
-            <InvoiceForm
-              onAdd={handleAdd}
-              initialData={editingInvoice}
-              onUpdate={handleUpdate}
-              onCancel={() => setEditingInvoice(null)}
-            />
-          </div>
-        </section>
-
-        {/* List Section */}
-        <section>
-          <InvoiceList
-            invoices={invoices}
-            onEdit={(inv) => {
-              setEditingInvoice(inv);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onDelete={handleDelete}
-          />
-        </section>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label={t("invoices_issued")} value={data.counts.invoices} href="/invoices" />
+        <Stat label={t("open_invoices")} value={`${data.counts.openInvoices} · ${m(data.openAmountCents)}`} href="/invoices?status=issued" warn={data.overdue > 0} sub={data.overdue ? `${data.overdue} ${t("overdue")}` : null} />
+        <Stat label={t("bookings")} value={data.counts.bookings} href="/bookings" />
+        <Stat label={t("customers")} value={data.counts.customers} href="/customers" />
       </div>
+
+      {data.euer && (
+        <Card>
+          <h2 className="text-lg font-bold text-white mb-4">
+            {c.profile.euerAllowed ? t("euer_ytd") : t("overview_ytd")} ({data.period.from} – {data.period.to})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Stat label={t("total_income")} value={m(data.euer.totalIncome)} />
+            <Stat label={t("total_expense")} value={m(data.euer.totalExpense)} />
+            <Stat label={c.profile.euerAllowed ? t("profit") : t("surplus_preliminary")} value={m(data.euer.profit)} />
+          </div>
+          <p className="text-xs text-slate-500 mt-4">{t("by_payment_date_note")}</p>
+        </Card>
+      )}
+
+      <Card>
+        <h2 className="text-lg font-bold text-white mb-4">{t("your_obligations")}</h2>
+        <ul className="grid md:grid-cols-2 gap-3">
+          {c.obligations.map((o) => <li key={o} className="text-slate-300 text-sm flex gap-2"><span className="text-yellow-500" aria-hidden="true">•</span>{t(o)}</li>)}
+        </ul>
+      </Card>
     </div>
   );
+}
+
+function Stat({ label, value, href, warn, sub }) {
+  const body = (
+    <div className={`glass rounded-2xl p-5 border ${warn ? "border-red-500/30" : "border-white/5"} h-full`}>
+      <p className="text-xs text-slate-400 font-bold uppercase tracking-wide">{label}</p>
+      <p className="text-2xl font-black text-white mt-2 break-words">{value}</p>
+      {sub && <p className="text-xs text-red-400 mt-1">{sub}</p>}
+    </div>
+  );
+  return href ? <Link href={href} className="block hover:-translate-y-0.5 transition-transform">{body}</Link> : body;
 }

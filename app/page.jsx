@@ -1,12 +1,20 @@
 "use client";
 
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useSession, signIn } from "next-auth/react";
 import { useLanguage } from "../components/LanguageContext";
 import InstallPrompt from "../components/InstallPrompt";
 
 export default function Home() {
   const { data: session, status } = useSession();
   const { t } = useLanguage();
+  const router = useRouter();
+
+  // Signed-in users go straight to the dashboard with their real numbers.
+  useEffect(() => {
+    if (session) router.replace("/dashboard");
+  }, [session, router]);
 
   if (status === "loading") {
     return (
@@ -71,78 +79,8 @@ export default function Home() {
           </div>
         </div>
       ) : (
-        <div className="text-center w-full max-w-6xl space-y-12">
-          <div className="space-y-4">
-            <h1 className="text-5xl md:text-6xl font-extrabold text-white tracking-tight">
-              {t("dashboard")}
-            </h1>
-            <p className="text-slate-400 text-xl">{t("welcome_back")}, <span className="text-yellow-500 font-bold">{session.user.name}</span></p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <DashboardCard
-              title={t("invoices")}
-              desc={t("invoice_desc")}
-              href="/invoices"
-              icon={<svg className="w-8 h-8 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>}
-              count="54"
-              color="yellow"
-              viewText={t("view_now")}
-            />
-            <DashboardCard
-              title={t("reports")}
-              desc={t("report_desc")}
-              href="/reports"
-              icon={<svg className="w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>}
-              count="12"
-              color="blue"
-              viewText={t("view_now")}
-            />
-            <DashboardCard
-              title={t("settings")}
-              desc={t("settings_desc")}
-              href="/settings"
-              icon={<svg className="w-8 h-8 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>}
-              count="OK"
-              color="purple"
-              viewText={t("view_now")}
-            />
-          </div>
-        </div>
+        <p className="text-slate-400">{t("processing")}</p>
       )}
     </div>
   );
-}
-
-function DashboardCard({ title, desc, icon, href, count, color, viewText }) {
-  const colorMap = {
-    yellow: "from-yellow-500/20 via-yellow-500/5 to-transparent border-yellow-500/20 hover:border-yellow-500/50",
-    blue: "from-blue-500/20 via-blue-500/5 to-transparent border-blue-500/20 hover:border-blue-500/50",
-    purple: "from-purple-500/20 via-purple-500/5 to-transparent border-purple-500/20 hover:border-purple-500/50"
-  };
-
-  return (
-    <a href={href} className={`group block glass p-8 rounded-[2rem] border transition-all duration-500 relative overflow-hidden text-left hover:-translate-y-2 ${colorMap[color]}`}>
-      <div className={`absolute -right-4 -top-4 w-24 h-24 bg-gradient-to-br opacity-10 group-hover:opacity-20 blur-2xl transition-all duration-700 ${colorMap[color].split(" ")[0]}`}></div>
-
-      <div className="flex justify-between items-start mb-6">
-        <div className={`p-4 rounded-2xl bg-white/5 border border-white/10 group-hover:scale-110 transition-all duration-500`}>
-          {icon}
-        </div>
-        <div className="text-3xl font-black text-white/20 group-hover:text-white transition-all duration-500">
-          {count}
-        </div>
-      </div>
-
-      <h3 className="font-bold text-2xl text-white mb-3 group-hover:text-yellow-500 transition-colors">{title}</h3>
-      <p className="text-slate-400 text-sm leading-relaxed">{desc}</p>
-
-      <div className="mt-8 flex items-center justify-start gap-2 text-yellow-500 font-bold text-sm">
-        <svg className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span>{viewText}</span>
-      </div>
-    </a>
-  )
 }

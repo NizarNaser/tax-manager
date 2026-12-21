@@ -7,22 +7,23 @@
     "build": "next build",
     "postbuild": "cp -r public .next/standalone/public && mkdir -p .next/standalone/.next/static && cp -r .next/static/* .next/standalone/.next/static/",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:unit": "vitest run --exclude tests/api.integration.test.js",
+    "check:legal": "node --env-file=.env scripts/check-legal.mjs"
   },
   "dependencies": {
     "dotenv": "^17.2.1",
     "exceljs": "^4.4.0",
-    "formidable": "^3.5.4",
-    "jspdf": "^3.0.2",
     "mysql2": "^3.24.5",
-    "next": "14.2.23",
+    "next": "^14.2.35",
     "next-auth": "^4.24.13",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "rimraf": "^6.1.2",
     "sequelize": "^6.37.8",
-    "xlsx": "^0.18.5",
-    "yet-another-react-lightbox": "^3.25.0"
+    "sharp": "^0.35.6",
+    "yet-another-react-lightbox": "^3.25.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -30,6 +31,7 @@
     "@types/react": "18.2.0",
     "eslint": "^9.34.0",
     "eslint-config-next": "latest",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4",
+    "vitest": "^5.1.2"
   }
 }

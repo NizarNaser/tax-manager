@@ -1,53 +1,37 @@
-import dbConnect from "../../../lib/db";
-import Invoice from "../../../models/Invoice";
-import { saveBase64Image } from "../../../lib/localUpload";
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../../lib/authOptions";
-import { serializeInvoice } from "../../../utils/serialize";
+import { Op } from "sequelize";
+import { route, json, requireCompany, readJson } from "../../../lib/api/context";
+import { SalesInvoice, SalesInvoiceLine, Customer, sequelize } from "../../../models";
+import { parseDraft, saveDraft, invoiceView } from "../../../lib/invoiceService";
+import { appendAudit } from "../../../lib/audit";
 
-export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-  }
-  const userId = session.user.email;
-  try {
-    const data = await req.json();
-    await dbConnect();
+export const GET = route(async (req) => {
+  const { company } = await requireCompany(req, "read");
+  const url = new URL(req.url);
+  const where = { companyId: company.id };
+  const status = url.searchParams.get("status");
+  if (["draft", "issued", "paid", "cancelled"].includes(status)) where.status = status;
+  const customerId = Number(url.searchParams.get("customerId"));
+  if (customerId) where.customerId = customerId;
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(from || "") && /^\d{4}-\d{2}-\d{2}$/.test(to || "")) where.issueDate = { [Op.between]: [from, to] };
+  const list = await SalesInvoice.findAll({ where, include: [{ model: Customer, attributes: ["id", "name"] }], order: [["id", "DESC"]], limit: 2000 });
+  return json(list.map((i) => {
+    const j = i.toJSON();
+    j.customerName = j.customerSnapshot?.name || j.Customer?.name || null;
+    delete j.Customer;
+    return j;
+  }));
+});
 
-    if (!data.image) throw new Error("Image is required");
-
-    const imageUrl = await saveBase64Image(data.image, "invoices");
-
-    const invoice = await Invoice.create({
-      userId,
-      type: data.type,
-      title: data.title,
-      amount: data.amount,
-      date: data.date,
-      description: data.description || "",
-      imageUrl,
-    });
-
-    return new Response(JSON.stringify(serializeInvoice(invoice)), { status: 201 });
-  } catch (err) {
-    console.error(err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
-  }
-}
-
-export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || !session.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
-  }
-  const userId = session.user.email;
-  try {
-    await dbConnect();
-    const invoices = await Invoice.findAll({ where: { userId }, order: [["date", "DESC"]] });
-    return new Response(JSON.stringify(invoices.map(serializeInvoice)), { status: 200 });
-  } catch (err) {
-    console.error(err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
-  }
-}
+export const POST = route(async (req) => {
+  const { company, user } = await requireCompany(req, "write");
+  const parsed = await parseDraft(company, await readJson(req));
+  const inv = await sequelize.transaction(async (t) => {
+    const created = await saveDraft(company, user, parsed, null, t);
+    await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "invoice", entityId: created.id, action: "create_draft", changes: { grossCents: parsed.totals.grossCents } }, t);
+    return created;
+  });
+  await inv.reload({ include: [{ model: SalesInvoiceLine, as: "lines" }] });
+  return json(await invoiceView(inv, company), 201);
+});

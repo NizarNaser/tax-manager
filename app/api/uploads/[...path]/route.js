@@ -1,33 +1,31 @@
 import fs from "fs/promises";
-import path from "path";
-import { UPLOAD_ROOT } from "../../../../lib/localUpload";
+import { route, requireUser, HttpError } from "../../../../lib/api/context";
+import { resolveStoragePath } from "../../../../lib/uploads";
+import { Upload, Membership } from "../../../../models";
 
-const CONTENT_TYPE_BY_EXT = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-};
-
-export async function GET(req, { params }) {
-  const { path: segments } = await params;
-  const resolved = path.resolve(UPLOAD_ROOT, ...segments);
-
-  if (!resolved.startsWith(UPLOAD_ROOT + path.sep)) {
-    return new Response("Not found", { status: 404 });
-  }
-
-  try {
-    const data = await fs.readFile(resolved);
-    const ext = path.extname(resolved).toLowerCase();
-    return new Response(data, {
-      headers: {
-        "Content-Type": CONTENT_TYPE_BY_EXT[ext] || "application/octet-stream",
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
-    });
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
-}
+/**
+ * Serve an uploaded file only to members of the company that owns it.
+ * Unknown files and files of other companies both answer 404.
+ */
+export const GET = route(async (req, { path: segments }) => {
+  const user = await requireUser(req);
+  const storageKey = (segments || []).join("/");
+  const up = await Upload.findOne({ where: { storageKey } });
+  if (!up) throw new HttpError(404, "not_found");
+  const member = await Membership.findOne({ where: { userId: user.id, companyId: up.companyId } });
+  if (!member) throw new HttpError(404, "not_found");
+  const full = resolveStoragePath(storageKey);
+  if (!full) throw new HttpError(404, "not_found");
+  let data;
+  try { data = await fs.readFile(full); } catch { throw new HttpError(404, "not_found"); }
+  const name = (up.originalName || storageKey.split("/").pop()).replace(/"/g, "");
+  return new Response(data, {
+    headers: {
+      "Content-Type": up.mime === "application/octet-stream" ? "application/octet-stream" : up.mime,
+      "Content-Disposition": `${up.mime === "application/xml" ? "attachment" : "inline"}; filename="${name}"`,
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    },
+  });
+});
