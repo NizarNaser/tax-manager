@@ -26,6 +26,9 @@ export default function InvoiceEditor({ id }) {
   const [busy, setBusy] = useState(false);
   const [paidAt, setPaidAt] = useState(todayIso());
   const [cancelReason, setCancelReason] = useState("");
+  const [refunded, setRefunded] = useState(null); // paid invoice: was the money paid back?
+  const [refundDate, setRefundDate] = useState(todayIso());
+  const [newPaidAt, setNewPaidAt] = useState("");
 
   const cur = company?.currency || "EUR";
   const digits = currencyDigits(cur);
@@ -123,9 +126,23 @@ export default function InvoiceEditor({ id }) {
   });
 
   const cancel = () => run(async () => {
+    const paid = inv.status === "paid";
+    if (paid && refunded === null) throw Object.assign(new Error("refund_decision_required"), { code: "refund_decision_required" });
     if (!confirm(t("confirm_cancel_invoice"))) return;
-    const r = await api(`/api/invoices/${id}/cancel`, { method: "POST", body: { reason: cancelReason || undefined } });
+    const body = { reason: cancelReason || undefined, ...(paid ? { refunded, refundDate: refunded ? refundDate : undefined } : {}) };
+    const r = await api(`/api/invoices/${id}/cancel`, { method: "POST", body });
     router.push(`/invoices/${r.creditNoteId}`);
+  });
+
+  const recordRefund = () => run(async () => {
+    await api(`/api/invoices/${id}/refund`, { method: "POST", body: { refundDate } });
+    setInv(await api(`/api/invoices/${id}`));
+  });
+
+  const changePaidAt = () => run(async () => {
+    await api(`/api/invoices/${id}/pay`, { method: "PUT", body: { paidAt: newPaidAt } });
+    setInv(await api(`/api/invoices/${id}`));
+    setNewPaidAt("");
   });
 
   const title = inv?.number
@@ -268,19 +285,54 @@ export default function InvoiceEditor({ id }) {
               {id && <Button variant="danger" onClick={discard} disabled={busy}>{t("discard_draft")}</Button>}
             </div>
           )}
-          {inv && inv.status === "issued" && canWrite && (
+          {inv && inv.status === "issued" && inv.kind === "invoice" && canWrite && (
             <div className="flex flex-wrap gap-3 items-end">
-              <Field label={inv.kind === "credit_note" ? t("refund_date") : t("paid_at")} htmlFor="paid-at">
+              <Field label={t("paid_at")} htmlFor="paid-at">
                 <input id="paid-at" type="date" className={inputCls} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
               </Field>
-              <Button variant="success" onClick={markPaid} disabled={busy}>{inv.kind === "credit_note" ? t("mark_refunded") : t("mark_paid")}</Button>
+              <Button variant="success" onClick={markPaid} disabled={busy}>{t("mark_paid")}</Button>
+            </div>
+          )}
+          {inv && inv.status === "paid" && inv.kind === "invoice" && canWrite && (
+            <div className="flex flex-wrap gap-3 items-end">
+              <Field label={t("change_payment_date")} htmlFor="new-paid-at" hint={t("change_payment_date_hint")}>
+                <input id="new-paid-at" type="date" className={inputCls} value={newPaidAt} onChange={(e) => setNewPaidAt(e.target.value)} />
+              </Field>
+              <Button variant="secondary" onClick={changePaidAt} disabled={busy || !newPaidAt}>{t("save")}</Button>
+            </div>
+          )}
+          {inv && inv.kind === "credit_note" && inv.refundStatus === "open" && canWrite && (
+            <div className="space-y-3">
+              <Notice>{t("refund_open_notice")}</Notice>
+              <div className="flex flex-wrap gap-3 items-end">
+                <Field label={t("refund_date")} htmlFor="refund-date">
+                  <input id="refund-date" type="date" className={inputCls} value={refundDate} onChange={(e) => setRefundDate(e.target.value)} />
+                </Field>
+                <Button variant="success" onClick={recordRefund} disabled={busy}>{t("record_refund")}</Button>
+              </div>
             </div>
           )}
           {inv && ["issued", "paid"].includes(inv.status) && inv.kind === "invoice" && canWrite && (
-            <div className="flex flex-wrap gap-3 items-end">
-              <Field label={t("cancel_reason")} htmlFor="cancel-reason" className="flex-1 min-w-[240px]">
+            <div className="space-y-3 rounded-2xl border border-red-500/20 p-4">
+              <Field label={t("cancel_reason")} htmlFor="cancel-reason">
                 <input id="cancel-reason" className={inputCls} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} />
               </Field>
+              {inv.status === "paid" && (
+                <fieldset className="space-y-2 text-sm text-slate-300">
+                  <legend className="font-bold text-white mb-1">{t("refund_question")}</legend>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="refunded" checked={refunded === true} onChange={() => setRefunded(true)} className="accent-yellow-500" /> {t("refund_yes")}
+                  </label>
+                  {refunded === true && (
+                    <Field label={t("refund_date")} htmlFor="cancel-refund-date" className="ps-6">
+                      <input id="cancel-refund-date" type="date" className={inputCls} value={refundDate} onChange={(e) => setRefundDate(e.target.value)} />
+                    </Field>
+                  )}
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="refunded" checked={refunded === false} onChange={() => setRefunded(false)} className="accent-yellow-500" /> {t("refund_no")}
+                  </label>
+                </fieldset>
+              )}
               <Button variant="danger" onClick={cancel} disabled={busy}>{t("cancel_invoice")}</Button>
             </div>
           )}
@@ -289,7 +341,7 @@ export default function InvoiceEditor({ id }) {
               <p>{t("immutable_notice")}</p>
               {inv.issuedAt && <p>{t("issued_at")}: {new Date(inv.issuedAt).toISOString()}</p>}
               {inv.contentHash && <p className="font-mono break-all">SHA-256: {inv.contentHash}</p>}
-              {inv.paidAt && <p>{t("paid_at")}: {fmtDate(inv.paidAt, language)}</p>}
+              {inv.paidAt && <p>{inv.kind === "credit_note" ? t("refund_date") : t("paid_at")}: {fmtDate(inv.paidAt, language)}</p>}
               {inv.cancelsInvoiceId && <p><Link className="underline" href={`/invoices/${inv.cancelsInvoiceId}`}>{t("original_invoice")}</Link></p>}
               {inv.cancelledByInvoiceId && <p><Link className="underline" href={`/invoices/${inv.cancelledByInvoiceId}`}>{t("cancellation_invoice")}</Link></p>}
             </div>

@@ -1,10 +1,10 @@
 import { route, json, requireCompany, readJson, HttpError } from "../../../../lib/api/context";
-import { Booking, Upload } from "../../../../models";
+import { Booking, Upload, SalesInvoice } from "../../../../models";
 import { parseBookingInput, bookingView } from "../../../../lib/bookingService";
 import { appendAudit, diff } from "../../../../lib/audit";
 
 async function load(company, id) {
-  const b = await Booking.findOne({ where: { id: Number(id) || 0, companyId: company.id }, include: [Upload] });
+  const b = await Booking.findOne({ where: { id: Number(id) || 0, companyId: company.id }, include: [Upload, { model: SalesInvoice, attributes: ["number"] }] });
   if (!b) throw new HttpError(404, "not_found");
   return b;
 }
@@ -23,8 +23,11 @@ export const PUT = route(async (req, { id }) => {
   const { company, user } = await requireCompany(req, "write");
   const b = await load(company, id);
   if (b.lockedAt) throw new HttpError(409, "booking_locked");
-  if (b.status !== "active" || b.salesInvoiceId) throw new HttpError(409, "booking_not_editable");
-  const data = await parseBookingInput(company, await readJson(req));
+  // bookings created from an invoice payment change only via the invoice (payment date)
+  if (b.salesInvoiceId) throw new HttpError(409, "booking_linked_to_invoice");
+  if (b.status !== "active") throw new HttpError(409, "booking_not_editable");
+  const { confirmDuplicate, ...data } = await parseBookingInput(company, await readJson(req));
+  void confirmDuplicate;
   const before = b.toJSON();
   await b.update({ ...data, legacy: false });
   await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "booking", entityId: b.id, action: "update", changes: diff(before, b.toJSON()) });

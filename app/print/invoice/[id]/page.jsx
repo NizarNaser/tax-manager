@@ -103,9 +103,9 @@ export default function PrintInvoicePage() {
               <th className="py-2 text-start">{t("description")}</th>
               <th className="py-2 text-end">{t("qty")}</th>
               <th className="py-2 text-start ps-2">{t("unit")}</th>
-              <th className="py-2 text-end">{t("unit_price")}</th>
+              <th className="py-2 text-end">{t(ku ? "unit_price_ku" : "unit_price")}</th>
               {!ku && <th className="py-2 text-end">{taxLabel}</th>}
-              <th className="py-2 text-end">{t("line_total")}</th>
+              <th className="py-2 text-end">{t(ku ? "line_total_ku" : "line_total")}</th>
             </tr>
           </thead>
           <tbody>
@@ -126,7 +126,8 @@ export default function PrintInvoicePage() {
         <div className="flex justify-end mb-8">
           <dl className="w-80 space-y-1 text-[10pt]">
             {inv.discountCents !== 0 && <><Line label={t("subtotal")} value={m(inv.subtotalCents)} /><Line label={t("discount")} value={`− ${m(Math.abs(inv.discountCents))}`} /></>}
-            <Line label={t("net_total")} value={m(inv.netCents)} />
+            {/* § 19 invoices: only "Gesamtbetrag", no "Nettobetrag" line */}
+            {!ku && <Line label={t("net_total")} value={m(inv.netCents)} />}
             {!ku && (inv.rates || []).map((r) => (
               <Line key={r.rate} label={`${taxLabel} ${fmtNumber(r.rate, lang)} % ${t("on")} ${m(r.netCents)}`} value={m(r.vatCents)} />
             ))}

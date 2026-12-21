@@ -22,6 +22,7 @@ export const GET = route(async (req, { id }) => {
 /** Only drafts can be edited. Issued invoices are corrected by cancellation. */
 export const PUT = route(async (req, { id }) => {
   const { company, user } = await requireCompany(req, "write");
+  await load(company, id); // foreign or unknown id: 404 before the body is validated
   const parsed = await parseDraft(company, await readJson(req));
   await sequelize.transaction(async (t) => {
     const inv = await load(company, id, t);

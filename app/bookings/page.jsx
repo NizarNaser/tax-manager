@@ -10,7 +10,7 @@ import { fmtMoney, fmtDate, minorToInput, todayIso } from "../../lib/format";
 
 const emptyForm = () => ({
   type: "expense", category: "other", title: "", counterparty: "", docDate: todayIso(), paymentDate: todayIso(),
-  amountMode: "gross", amount: "", vatRate: 19, description: "", uploadId: null, receipt: null, confirmFutureDate: false,
+  amountMode: "gross", amount: "", vatRate: 19, vatReason: "", description: "", uploadId: null, receipt: null, confirmFutureDate: false,
 });
 
 function Bookings() {
@@ -18,7 +18,9 @@ function Bookings() {
   const { company } = useCompany();
   const params = useSearchParams();
   const [list, setList] = useState(null);
-  const [filters, setFilters] = useState({ from: "", to: "", type: "", status: "" });
+  const [filters, setFilters] = useState({ from: "", to: "", type: "", status: params.get("review") ? "needs_review" : "" });
+  const [selected, setSelected] = useState([]);
+  const [review, setReview] = useState({ vatRate: 19, vatReason: "" });
   const [form, setForm] = useState(params.get("new") ? emptyForm() : null);
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState(null);
@@ -50,7 +52,7 @@ function Bookings() {
     setForm({
       type: b.type, category: b.category, title: b.title, counterparty: b.counterparty || "", docDate: b.docDate,
       paymentDate: b.paymentDate || "", amountMode: "gross", amount: minorToInput(b.grossCents, cur),
-      vatRate: Number(b.vatRate ?? 0), description: b.description || "", uploadId: b.uploadId,
+      vatRate: Number(b.vatRate ?? 0), vatReason: b.vatReason || "", description: b.description || "", uploadId: b.uploadId,
       receipt: b.receiptUrl ? { url: b.receiptUrl, mime: b.receiptMime } : null, confirmFutureDate: false,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -79,13 +81,14 @@ function Bookings() {
     } catch (e) { setError(e); }
   };
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (e, confirmDuplicate = false) => {
+    e?.preventDefault?.();
     setBusy(true); setError(null);
     const body = {
       type: form.type, category: form.category, title: form.title, counterparty: form.counterparty, docDate: form.docDate,
       paymentDate: form.paymentDate || null, amountMode: form.amountMode, amount: form.amount, vatRate: Number(form.vatRate),
-      description: form.description, uploadId: form.uploadId, confirmFutureDate: form.confirmFutureDate,
+      vatReason: needsReason ? form.vatReason || null : null,
+      description: form.description, uploadId: form.uploadId, confirmFutureDate: form.confirmFutureDate, confirmDuplicate,
     };
     try {
       if (editId) await api(`/api/bookings/${editId}`, { method: "PUT", body });
@@ -93,6 +96,28 @@ function Bookings() {
       setForm(null); setEditId(null);
       await load();
     } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+
+  // "link to this invoice instead": record the payment on the invoice (creates the income booking once)
+  const linkInvoice = async (inv) => {
+    setBusy(true); setError(null);
+    try {
+      await api(`/api/invoices/${inv.id}/pay`, { method: "POST", body: { paidAt: form.paymentDate || form.docDate } });
+      setForm(null); setEditId(null);
+      setMsg(t("linked_to_invoice_done").replace("{n}", inv.number));
+      await load();
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+
+  const submitReview = async () => {
+    if (!selected.length || !confirm(t("confirm_review").replace("{n}", selected.length))) return;
+    setError(null);
+    try {
+      const r = await api("/api/bookings/review", { method: "POST", body: { ids: selected, vatRate: Number(review.vatRate), vatReason: Number(review.vatRate) === 0 ? review.vatReason || null : null } });
+      setMsg(t("reviewed_n").replace("{n}", r.updated));
+      setSelected([]);
+      await load();
+    } catch (err) { setError(err); }
   };
 
   const reverse = async (b) => {
@@ -110,6 +135,11 @@ function Bookings() {
 
   const futureError = error?.details?.some?.((d) => d.message === "future_date_requires_confirmation");
   const categories = p.categories[form?.type || "expense"];
+  const zeroReasons = p.bookingZeroReasons || [];
+  const needsReason = form && form.type === "income" && Number(form.vatRate) === 0 && p.vatEnabled && p.supported;
+  const dupInvoices = error?.code === "possible_invoice_duplicate" ? error.details?.invoices || [] : [];
+  const dupBookings = error?.code === "possible_duplicate_booking" ? error.details?.bookings || [] : [];
+  const reviewMode = filters.status === "needs_review";
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -167,6 +197,14 @@ function Bookings() {
                   </select>
                 </Field>
               )}
+              {needsReason && (
+                <Field label={t("zero_rate_reason")} htmlFor="b-reason" required hint={t("zero_rate_reason_hint")}>
+                  <select id="b-reason" className={inputCls} value={form.vatReason} onChange={(e) => set("vatReason", e.target.value)} required>
+                    <option value="" className="bg-[#05070A]">–</option>
+                    {zeroReasons.map((r) => <option key={r} value={r} className="bg-[#05070A]">{t(`zr_${r}`)}</option>)}
+                  </select>
+                </Field>
+              )}
               <Field label={t("receipt")} htmlFor="b-file" hint={t("receipt_hint")}>
                 <input id="b-file" type="file" accept="image/jpeg,image/png,application/pdf,.xml,application/xml,text/xml" className="text-sm text-slate-300" onChange={(e) => upload(e.target.files[0])} />
                 {form.receipt && <a href={form.receipt.url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 underline block mt-1">{t("view_receipt")}</a>}
@@ -181,7 +219,31 @@ function Bookings() {
                 {t("confirm_future_date")}
               </label>
             )}
-            <ErrorBox error={error} />
+            {dupInvoices.length > 0 ? (
+              <div className="rounded-2xl border border-yellow-500/30 bg-yellow-500/5 p-4 space-y-3 text-sm text-yellow-100" role="alert">
+                <p className="font-bold">{t("dup_invoice_warning")}</p>
+                <ul className="space-y-2">
+                  {dupInvoices.map((inv) => (
+                    <li key={inv.id} className="flex flex-wrap items-center gap-3">
+                      <span className="font-mono">{inv.number}</span>
+                      <span>{inv.customer}</span>
+                      <span>{fmtDate(inv.issueDate, language)}</span>
+                      <span className="font-bold">{fmtMoney(inv.grossCents, cur, language)}</span>
+                      {inv.status === "issued"
+                        ? <Button variant="success" className="!px-3 !py-1.5 text-xs" onClick={() => linkInvoice(inv)} disabled={busy}>{t("link_to_invoice")}</Button>
+                        : <Badge color="green">{t("invoice_already_paid")}</Badge>}
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="secondary" onClick={() => save(null, true)} disabled={busy}>{t("save_anyway")}</Button>
+              </div>
+            ) : dupBookings.length > 0 ? (
+              <div className="rounded-2xl border border-yellow-500/30 bg-yellow-500/5 p-4 space-y-3 text-sm text-yellow-100" role="alert">
+                <p className="font-bold">{t("dup_booking_warning")}</p>
+                <ul>{dupBookings.map((b) => <li key={b.id}>#{b.id} · {b.title} · {fmtDate(b.docDate, language)} · {fmtMoney(b.grossCents, cur, language)}</li>)}</ul>
+                <Button variant="secondary" onClick={() => save(null, true)} disabled={busy}>{t("save_anyway")}</Button>
+              </div>
+            ) : <ErrorBox error={error} />}
             <div className="flex gap-3">
               <Button type="submit" disabled={busy}>{busy ? t("saving") : t("save")}</Button>
               <Button variant="secondary" onClick={() => { setForm(null); setEditId(null); setError(null); }}>{t("cancel")}</Button>
@@ -206,6 +268,7 @@ function Bookings() {
               <option value="" className="bg-[#05070A]">{t("all")}</option>
               <option value="paid" className="bg-[#05070A]">{t("paid")}</option>
               <option value="open" className="bg-[#05070A]">{t("open")}</option>
+              <option value="needs_review" className="bg-[#05070A]">{t("needs_review_filter")}</option>
             </select>
           </Field>
           {canWrite && (
@@ -220,6 +283,32 @@ function Bookings() {
 
       {!form && <ErrorBox error={error} />}
 
+      {reviewMode && canWrite && list.length > 0 && (
+        <Card className="!p-5 space-y-4">
+          <h2 className="text-lg font-bold text-white">{t("review_title")}</h2>
+          <p className="text-sm text-slate-400">{t("review_desc")}</p>
+          <div className="flex flex-wrap gap-3 items-end">
+            <Button variant="secondary" onClick={() => setSelected(selected.length === list.length ? [] : list.map((b) => b.id))}>
+              {selected.length === list.length ? t("select_none") : t("select_all")}
+            </Button>
+            <Field label={t("vat_rate")} htmlFor="r-rate">
+              <select id="r-rate" className={inputCls} value={review.vatRate} onChange={(e) => setReview({ ...review, vatRate: Number(e.target.value) })}>
+                {rates.map((r) => <option key={r} value={r} className="bg-[#05070A]">{r} %</option>)}
+              </select>
+            </Field>
+            {Number(review.vatRate) === 0 && p.supported && (
+              <Field label={t("zero_rate_reason")} htmlFor="r-reason">
+                <select id="r-reason" className={inputCls} value={review.vatReason} onChange={(e) => setReview({ ...review, vatReason: e.target.value })}>
+                  <option value="" className="bg-[#05070A]">–</option>
+                  {zeroReasons.map((r) => <option key={r} value={r} className="bg-[#05070A]">{t(`zr_${r}`)}</option>)}
+                </select>
+              </Field>
+            )}
+            <Button onClick={submitReview} disabled={!selected.length}>{t("apply_to_selected").replace("{n}", selected.length)}</Button>
+          </div>
+        </Card>
+      )}
+
       {list.length === 0 ? (
         <EmptyState>{t("no_bookings")}</EmptyState>
       ) : (
@@ -227,6 +316,7 @@ function Bookings() {
           <table className="w-full text-sm text-start">
             <thead className="bg-white/5 text-slate-300">
               <tr>
+                {reviewMode && canWrite && <th className="p-4"><span className="sr-only">{t("select")}</span></th>}
                 <th className="p-4 text-start">{t("doc_date")}</th>
                 <th className="p-4 text-start">{t("payment_date")}</th>
                 <th className="p-4 text-start">{t("title")}</th>
@@ -240,6 +330,12 @@ function Bookings() {
             <tbody className="divide-y divide-white/5">
               {list.map((b) => (
                 <tr key={b.id} className={b.status !== "active" ? "opacity-60" : ""}>
+                  {reviewMode && canWrite && (
+                    <td className="p-4">
+                      <input type="checkbox" aria-label={`${t("select")}: ${b.title}`} className="h-4 w-4 accent-yellow-500" checked={selected.includes(b.id)}
+                        onChange={(e) => setSelected(e.target.checked ? [...selected, b.id] : selected.filter((x) => x !== b.id))} />
+                    </td>
+                  )}
                   <td className="p-4 whitespace-nowrap">{fmtDate(b.docDate, language)}</td>
                   <td className="p-4 whitespace-nowrap">{b.paymentDate ? fmtDate(b.paymentDate, language) : <Badge color="yellow">{t("open")}</Badge>}</td>
                   <td className="p-4">
@@ -248,6 +344,7 @@ function Bookings() {
                     <div className="flex gap-1 mt-1 flex-wrap">
                       <Badge color={b.type === "income" ? "green" : "red"}>{t(b.type)}</Badge>
                       {b.legacy && <Badge color="yellow">{t("legacy")}</Badge>}
+                      {b.needsReview && <Badge color="red">{t("needs_review_badge")}</Badge>}
                       {b.status === "reversed" && <Badge>{t("reversed")}</Badge>}
                       {b.status === "reversal" && <Badge>{t("reversal")}</Badge>}
                       {b.lockedAt && <Badge color="blue">{t("locked")}</Badge>}
@@ -270,7 +367,11 @@ function Bookings() {
                         <Button variant="danger" className="!px-3 !py-1.5 text-xs" onClick={() => reverse(b)}>{t("reverse")}</Button>
                       </div>
                     )}
-                    {b.salesInvoiceId && <span className="text-xs text-slate-500">{t("from_invoice")}</span>}
+                    {b.salesInvoiceId && (
+                      <a href={`/invoices/${b.salesInvoiceId}`} className="text-xs text-blue-400 underline" title={t("linked_booking_hint")}>
+                        {t("from_invoice")} {b.invoiceNumber}
+                      </a>
+                    )}
                   </td>
                 </tr>
               ))}

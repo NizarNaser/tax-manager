@@ -18,7 +18,7 @@ export function emptyCompany(country = "DE") {
     taxMode: country === "DE" ? "regel_soll" : "none", vatPeriod: "quarterly", documentLanguage: "de",
     iban: "", bic: "", bankName: "", paymentTermDays: 14, invoiceFooterText: "", invoiceNumberFormat: "{YYYY}-{NNNN}",
     foundingDate: "", priorYearRevenue: "", chartOfAccounts: "SKR03", hebesatz: 400, gwgThreshold: "800.00",
-    customVatRates: [], taxLabel: "",
+    customVatRates: [], taxLabel: "", isTest: false,
   };
 }
 
@@ -38,6 +38,7 @@ export default function CompanyForm({ initial, onSubmit, submitLabel, disabled =
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [changeFrom, setChangeFrom] = useState(""); // taxMode / legalForm change after issued invoices
 
   const pack = getRulePack(f.country);
   const profile = pack.legalForms[f.legalForm] || Object.values(pack.legalForms)[0];
@@ -75,6 +76,7 @@ export default function CompanyForm({ initial, onSubmit, submitLabel, disabled =
         priorYearRevenue: f.priorYearRevenue === "" ? undefined : f.priorYearRevenue,
         gwgThreshold: f.gwgThreshold === "" ? undefined : f.gwgThreshold,
         customVatRates: (f.customVatRates || []).map(Number).filter((n) => n > 0),
+        profileChangeFrom: changeFrom || undefined,
       };
       await onSubmit(body);
       setSaved(true);
@@ -210,7 +212,22 @@ export default function CompanyForm({ initial, onSubmit, submitLabel, disabled =
         )}
       </fieldset>
 
-      <ErrorBox error={error} />
+      <label className="flex items-start gap-3 text-sm text-slate-300">
+        <input type="checkbox" className="mt-1 h-4 w-4 accent-yellow-500" checked={!!f.isTest} onChange={(e) => set("isTest", e.target.checked)} disabled={disabled} />
+        <span><b className="text-white">{t("field_isTest")}</b><br />{t("hint_isTest")}</span>
+      </label>
+
+      {["profile_change_requires_date", "profile_change_before_last_invoice"].includes(error?.code) && (
+        <div className="rounded-2xl border border-yellow-500/30 bg-yellow-500/5 p-4 space-y-3 text-sm text-yellow-100" role="alert">
+          <p className="font-bold">{t("profile_change_title")}</p>
+          <p>{t("profile_change_desc").replace("{d}", error.details?.lastIssueDate || "")}</p>
+          <Field label={t("profile_change_from")} htmlFor="c-change-from">
+            <input id="c-change-from" type="date" className={inputCls} value={changeFrom} min={error.details?.lastIssueDate} onChange={(e) => setChangeFrom(e.target.value)} />
+          </Field>
+          <Button type="submit" disabled={!changeFrom || saving}>{t("profile_change_confirm")}</Button>
+        </div>
+      )}
+      {!["profile_change_requires_date"].includes(error?.code) && <ErrorBox error={error} />}
       {saved && <Notice color="green">{t("settings_saved")}</Notice>}
       {!disabled && (
         <Button type="submit" disabled={saving} className="w-full py-4 text-base">

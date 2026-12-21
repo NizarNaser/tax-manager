@@ -26,6 +26,13 @@ export default function SettingsPage() {
 
   if (!company) return <Spinner />;
 
+  const toggleArchive = async () => {
+    const archive = !company.archived;
+    if (archive && !confirm(t("confirm_archive_company"))) return;
+    setError(null);
+    try { await api("/api/company/archive", { method: "POST", body: { archive } }); await refresh(); } catch (e) { setError(e); }
+  };
+
   const saveCompany = async (body) => {
     await api("/api/company", { method: "PUT", body });
     await refresh();
@@ -81,6 +88,16 @@ export default function SettingsPage() {
         {!isOwner && <div className="mb-4"><Notice color="blue">{t("only_owner_can_edit")}</Notice></div>}
         <CompanyForm key={company.id + company.updatedAt} initial={companyToForm(company)} onSubmit={saveCompany} disabled={!isOwner} />
       </Card>
+
+      {isOwner && (
+        <Card>
+          <h2 className="text-xl font-bold text-white mb-2">{company.archived ? t("restore_company") : t("archive_company")}</h2>
+          <p className="text-sm text-slate-400 mb-4">{t("archive_company_desc")}</p>
+          <Button variant={company.archived ? "success" : "danger"} onClick={toggleArchive}>
+            {company.archived ? t("restore_company") : t("archive_company")}
+          </Button>
+        </Card>
+      )}
 
       <Card>
         <h2 className="text-xl font-bold text-white mb-2">{t("members")}</h2>

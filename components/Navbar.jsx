@@ -50,8 +50,10 @@ export default function Navbar() {
         onChange={(e) => onCompanyChange(e.target.value)}
         className="max-w-[220px] truncate bg-white/5 border border-white/10 text-white text-sm rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-yellow-500/50"
       >
-        {me.companies.map((c) => (
-          <option key={c.id} value={c.id} className="bg-[#05070A]">{c.name || `#${c.id}`} · {t(`role_${c.role}`)}</option>
+        {me.companies.filter((c) => !c.archived || c.id === company?.id).map((c) => (
+          <option key={c.id} value={c.id} className="bg-[#05070A]">
+            {c.isTest ? "[TEST] " : ""}{c.name || `#${c.id}`} · {t(`role_${c.role}`)}{c.archived ? ` · ${t("archived")}` : ""}
+          </option>
         ))}
         <option value="new" className="bg-[#05070A]">+ {t("new_company")}</option>
       </select>
@@ -134,6 +136,16 @@ export default function Navbar() {
         </div>
       </div>
       <div className="h-16 print:hidden" aria-hidden="true" />
+      {company?.isTest && (
+        <div role="note" className="bg-purple-500/20 border-b border-purple-500/40 px-4 py-2 text-center text-sm font-bold text-purple-100 print:hidden">
+          {t("test_company_banner")}
+        </div>
+      )}
+      {company?.archived && (
+        <div role="note" className="bg-slate-500/20 border-b border-slate-500/40 px-4 py-2 text-center text-sm text-slate-200 print:hidden">
+          {t("archived_company_banner")}
+        </div>
+      )}
     </>
   );
 }

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+        ports:
+          - 3399:3306
+        options: >-
+          --health-cmd="mysqladmin ping -ptestroot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run lint
+      - name: Unit and integration tests
+        run: npx vitest run --exclude tests/xrechnung.kosit.test.js
+      - name: Cache KoSIT validator
+        uses: actions/cache@v4
+        with:
+          path: .kosit
+          key: kosit-1.6.3-xrechnung-3.0.2-2026-08-31
+      - name: XRechnung validation (KoSIT)
+        run: scripts/kosit-validate.sh
+      - run: npm run build

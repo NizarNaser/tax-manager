@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import { route, requireUser, HttpError } from "../../../../lib/api/context";
-import { resolveStoragePath } from "../../../../lib/uploads";
+import { resolveStoragePath, isCurrentStorageKey } from "../../../../lib/uploads";
 import { Upload, Membership } from "../../../../models";
 
 /**
@@ -10,7 +10,11 @@ import { Upload, Membership } from "../../../../models";
 export const GET = route(async (req, { path: segments }) => {
   const user = await requireUser(req);
   const storageKey = (segments || []).join("/");
+  // old v1 paths (invoices/<uuid>.png) and anything not in the company-scoped format: 404
+  if (!isCurrentStorageKey(storageKey)) throw new HttpError(404, "not_found");
   const up = await Upload.findOne({ where: { storageKey } });
+  // the path must start with the owning company's id
+  if (up && !storageKey.startsWith(`${up.companyId}/`)) throw new HttpError(404, "not_found");
   if (!up) throw new HttpError(404, "not_found");
   const member = await Membership.findOne({ where: { userId: user.id, companyId: up.companyId } });
   if (!member) throw new HttpError(404, "not_found");

@@ -4,20 +4,32 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "../../components/LanguageContext";
 import { useCompany } from "../../components/CompanyContext";
-import { Card, PageHeader, Notice, Spinner, ErrorBox } from "../../components/ui";
+import { Card, PageHeader, Notice, Spinner, ErrorBox, Button, inputCls } from "../../components/ui";
 import { api } from "../../lib/client";
-import { fmtMoney } from "../../lib/format";
+import { fmtMoney, fmtDate, todayIso } from "../../lib/format";
 
 export default function Dashboard() {
   const { t, language } = useLanguage();
   const { company } = useCompany();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [refundDates, setRefundDates] = useState({});
+  const load = () => api("/api/dashboard").then(setData).catch(setError);
 
   useEffect(() => {
     if (!company) return;
-    api("/api/dashboard").then(setData).catch(setError);
+    load();
   }, [company]);
+
+  const recordRefund = async (id) => {
+    setError(null);
+    try {
+      await api(`/api/invoices/${id}/refund`, { method: "POST", body: { refundDate: refundDates[id] || todayIso() } });
+      await load();
+    } catch (err) {
+      setError(err);
+    }
+  };
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
@@ -35,7 +47,9 @@ export default function Dashboard() {
 
       <div className="space-y-3">
         {c.needsReview && <Notice>{t("needs_review")} <Link className="underline" href="/onboarding">{t("review_now")}</Link></Notice>}
-        {data.counts.legacy > 0 && <Notice>{t("legacy_bookings_notice").replace("{n}", data.counts.legacy)}</Notice>}
+        {data.counts.needsReview > 0 && (
+          <Notice color="red">{t("needs_review_bookings").replace("{n}", data.counts.needsReview)} <Link className="underline font-bold" href="/bookings?review=1">{t("review_now")}</Link></Notice>
+        )}
         {c.profile.freeMode && <Notice color="blue">{t("notice_country_unsupported")}</Notice>}
         {c.profile.exportOnly && <Notice color="red">{t("notice_ev_unsupported")}</Notice>}
         {!c.profile.euerAllowed && !c.profile.freeMode && <Notice color="blue">{t("notice_double_entry")}</Notice>}
@@ -54,6 +68,24 @@ export default function Dashboard() {
         <Stat label={t("customers")} value={data.counts.customers} href="/customers" />
       </div>
 
+      {data.openRefunds.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold text-white mb-2">{t("open_refunds")}</h2>
+          <p className="text-sm text-slate-400 mb-4">{t("open_refunds_desc")}</p>
+          <ul className="space-y-3">
+            {data.openRefunds.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
+                <Link className="underline font-mono" href={`/invoices/${r.id}`}>{r.number}</Link>
+                <span>{fmtDate(r.issueDate, language)}</span>
+                <span className="font-bold">{m(Math.abs(r.grossCents))}</span>
+                <input type="date" aria-label={t("refund_date")} className={`${inputCls} !w-auto !py-1.5`} value={refundDates[r.id] || todayIso()} onChange={(e) => setRefundDates({ ...refundDates, [r.id]: e.target.value })} />
+                <Button variant="secondary" onClick={() => recordRefund(r.id)}>{t("record_refund")}</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {data.euer && (
         <Card>
           <h2 className="text-lg font-bold text-white mb-4">
@@ -64,6 +96,9 @@ export default function Dashboard() {
             <Stat label={t("total_expense")} value={m(data.euer.totalExpense)} />
             <Stat label={c.profile.euerAllowed ? t("profit") : t("surplus_preliminary")} value={m(data.euer.profit)} />
           </div>
+          {data.euer.incomplete && (
+            <div className="mt-4"><Notice color="red">{t("report_incomplete").replace("{n}", data.euer.needsReview.count)} <Link className="underline" href="/bookings?review=1">{t("review_now")}</Link></Notice></div>
+          )}
           <p className="text-xs text-slate-500 mt-4">{t("by_payment_date_note")}</p>
         </Card>
       )}

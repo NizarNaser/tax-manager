@@ -79,6 +79,11 @@ export const Company = sequelize.define("Company", {
   gwgThresholdCents: cents("gwgThresholdCents", { defaultValue: 800_00 }),
   onboardingCompleted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   needsReview: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // test companies: banner + "TEST-" number prefix so test data never mixes with real data
+  isTest: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  archivedAt: DataTypes.DATE,
+  // changes of taxMode / legalForm after the first issued invoice: [{ from, taxMode, legalForm }]
+  profileHistory: json("profileHistory", []),
 });
 
 export const ROLES = ["owner", "bookkeeper", "tax_advisor", "viewer"];
@@ -148,6 +153,9 @@ export const SalesInvoice = sequelize.define(
     issuedAt: DataTypes.DATE,
     createdBy: DataTypes.INTEGER,
     issuedBy: DataTypes.INTEGER,
+    // credit notes for paid invoices: "open" until the money was paid back, then "refunded"
+    refundStatus: DataTypes.STRING(16),
+    refundedAt: DataTypes.DATEONLY,
   },
   {
     indexes: [
@@ -158,7 +166,7 @@ export const SalesInvoice = sequelize.define(
 );
 
 // Fields that may still change after an invoice has been issued (payment / cancellation).
-const MUTABLE_AFTER_ISSUE = new Set(["status", "paidAt", "cancelledByInvoiceId", "updatedAt"]);
+const MUTABLE_AFTER_ISSUE = new Set(["status", "paidAt", "cancelledByInvoiceId", "refundStatus", "refundedAt", "updatedAt"]);
 SalesInvoice.addHook("beforeUpdate", (inv) => {
   if (inv.previous("status") && inv.previous("status") !== "draft") {
     const changed = (inv.changed() || []).filter((f) => !MUTABLE_AFTER_ISSUE.has(f));
@@ -207,6 +215,10 @@ export const Booking = sequelize.define(
     reversedByBookingId: DataTypes.INTEGER,
     lockedAt: DataTypes.DATE,
     legacy: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    // VAT classification unknown (e.g. migrated from v1): excluded from UStVA and EÜR until reviewed
+    needsReview: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    // reason for a 0 % rate (zeroRateReasons key, "supply_abroad" or "not_taxable")
+    vatReason: DataTypes.STRING(32),
     createdBy: DataTypes.INTEGER,
   },
   { indexes: [{ fields: ["companyId", "docDate"] }, { fields: ["companyId", "paymentDate"] }] }
@@ -302,5 +314,6 @@ SalesInvoice.hasMany(SalesInvoiceLine, { foreignKey: "invoiceId", as: "lines" })
 SalesInvoiceLine.belongsTo(SalesInvoice, { foreignKey: "invoiceId" });
 SalesInvoice.belongsTo(Customer, { foreignKey: "customerId" });
 Booking.belongsTo(Upload, { foreignKey: "uploadId" });
+Booking.belongsTo(SalesInvoice, { foreignKey: "salesInvoiceId", constraints: false });
 
 export { sequelize };

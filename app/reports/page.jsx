@@ -49,7 +49,12 @@ export default function ReportsPage() {
     canExport && ["export", t("rep_export")],
   ].filter(Boolean);
 
+  const incomplete = Math.max(report?.euer?.needsReview?.count || 0, report?.ustva?.needsReview?.count || 0);
+  const confirmIncomplete = () => !incomplete || confirm(t("export_incomplete_confirm").replace("{n}", incomplete));
+  const printPdf = () => { if (confirmIncomplete()) window.print(); };
+
   const excel = async () => {
+    if (!confirmIncomplete()) return;
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(t("reports").slice(0, 30));
@@ -57,6 +62,7 @@ export default function ReportsPage() {
     ws.addRow([company.displayName]);
     ws.addRow([t(`lf_${p.legalForm}`), t(`tm_${company.taxMode}`), company.taxNumber || "", company.vatId || ""]);
     ws.addRow([t("period"), `${fmtDate(period.from, language)} – ${fmtDate(period.to, language)}`, cur]);
+    if (incomplete) ws.addRow([t("report_incomplete").replace("{n}", incomplete)]);
     ws.addRow([]);
     const e = report.euer;
     if (e) {
@@ -87,7 +93,7 @@ export default function ReportsPage() {
     <div className="max-w-7xl mx-auto space-y-6">
       <PageHeader title={t("reports")} subtitle={`${company.displayName} · ${t(`lf_${p.legalForm}`)} · ${t(`tm_${company.taxMode}`)}`}>
         {report && <Button variant="secondary" onClick={excel}>Excel</Button>}
-        {report && <Button variant="secondary" onClick={() => window.print()}>{t("pdf_print")}</Button>}
+        {report && <Button variant="secondary" onClick={printPdf}>{t("pdf_print")}</Button>}
       </PageHeader>
 
       <Card className="!p-5 print:hidden">
@@ -129,6 +135,7 @@ export default function ReportsPage() {
       <div className="hidden print:block text-black">
         <h1 className="text-xl font-bold">{company.displayName}</h1>
         <p>{t("period")}: {validPeriod && `${fmtDate(period.from, language)} – ${fmtDate(period.to, language)}`} · {cur}</p>
+        {incomplete > 0 && <p className="mt-2 border-2 border-black p-2 font-bold uppercase">{t("report_incomplete").replace("{n}", incomplete)}</p>}
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-2 print:hidden">
@@ -147,12 +154,16 @@ export default function ReportsPage() {
           {report.warnings.map((w) => <Notice key={w} color={w.startsWith("warn") ? "yellow" : "blue"}>{t(w)}</Notice>)}
           {report.kleinunternehmer?.warn && <Notice color={report.kleinunternehmer.exceeded ? "red" : "yellow"}>{report.kleinunternehmer.exceeded ? t("ku_exceeded") : t("ku_warn").replace("{p}", Math.round(report.kleinunternehmer.ratio * 100))}</Notice>}
           {p.exportOnly && <Notice color="red">{t("notice_ev_unsupported")}</Notice>}
+          {incomplete > 0 && (
+            <Notice color="red">{t("report_incomplete").replace("{n}", incomplete)} <a className="underline" href="/bookings?review=1">{t("review_now")}</a></Notice>
+          )}
+          {report.ustva?.unclassified?.count > 0 && <Notice color="red">{t("ustva_unclassified").replace("{n}", report.ustva.unclassified.count)}</Notice>}
 
           {tab === "euer" && report.euer && <Euer e={report.euer} m={m} t={t} profile={p} />}
           {tab === "ustva" && report.ustva?.available && <Ustva u={report.ustva} m={m} t={t} />}
           {tab === "journal" && <Journal rows={report.journal} m={m} t={t} language={language} />}
           {tab === "corporate" && report.corporate && <Corporate c={report.corporate} m={m} t={t} />}
-          {tab === "export" && canExport && <Exports period={period} t={t} profile={p} />}
+          {tab === "export" && canExport && <Exports period={period} t={t} profile={p} incomplete={incomplete} />}
         </div>
       )}
       <p className="text-xs text-slate-500">{t("disclaimer")}</p>
@@ -278,17 +289,26 @@ function Corporate({ c, m, t }) {
   );
 }
 
-function Exports({ period, t, profile }) {
-  const q = `from=${period.from}&to=${period.to}`;
+function Exports({ period, t, profile, incomplete }) {
+  const [accept, setAccept] = useState(false);
+  const blocked = incomplete > 0 && !accept;
+  const q = `from=${period.from}&to=${period.to}${incomplete > 0 && accept ? "&confirmIncomplete=1" : ""}`;
+  const linkCls = `px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10 ${blocked ? "pointer-events-none opacity-40" : ""}`;
   const tables = ["bookings", "invoices", "invoice_lines", "customers", "audit_log"];
   return (
     <Card className="space-y-6">
+      {incomplete > 0 && (
+        <label className="flex items-start gap-3 text-sm text-red-200 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+          <input type="checkbox" className="mt-1 h-4 w-4" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+          <span>{t("export_incomplete_accept").replace("{n}", incomplete)}</span>
+        </label>
+      )}
       <div>
         <h2 className="font-bold text-white mb-2">{t("gobd_export")}</h2>
         <p className="text-sm text-slate-400 mb-3">{t("gobd_export_desc")}</p>
         <div className="flex flex-wrap gap-2">
           {tables.map((tb) => (
-            <a key={tb} href={`/api/export/gobd?table=${tb}${["customers", "audit_log"].includes(tb) ? "" : `&${q}`}`} className="px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10">
+            <a key={tb} href={`/api/export/gobd?table=${tb}${["customers", "audit_log"].includes(tb) ? "" : `&${q}`}`} aria-disabled={tb === "bookings" && blocked} className={tb === "bookings" ? linkCls : linkCls.replace("pointer-events-none opacity-40", "")}>
               {t(`tbl_${tb}`)} (CSV)
             </a>
           ))}
@@ -298,7 +318,7 @@ function Exports({ period, t, profile }) {
         <div>
           <h2 className="font-bold text-white mb-2">{t("datev_export")}</h2>
           <p className="text-sm text-slate-400 mb-3">{t("datev_export_desc")}</p>
-          <a href={`/api/export/datev?${q}`} className="px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10 inline-block">DATEV EXTF (CSV)</a>
+          <a href={`/api/export/datev?${q}`} aria-disabled={blocked} className={`${linkCls} inline-block`}>DATEV EXTF (CSV)</a>
         </div>
       )}
       <a href="/verfahrensdokumentation" className="text-sm text-yellow-500 underline">{t("procedure_doc")}</a>
