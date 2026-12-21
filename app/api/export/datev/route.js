@@ -1,14 +1,14 @@
-import { route, requireCompany, HttpError } from "../../../../lib/api/context";
+import { route, requireCompany } from "../../../../lib/api/context";
 import { periodSchema } from "../../../../lib/validation";
 import { loadPeriodData } from "../../../../lib/reportService";
 import { datevCsv } from "../../../../lib/exports";
-import { getProfile } from "../../../../lib/rules";
+import { assertFeature } from "../../../../lib/rules";
 import { appendAudit } from "../../../../lib/audit";
 import { reviewGuard } from "../../../../lib/exportGuard";
 
 export const GET = route(async (req) => {
   const { company, user } = await requireCompany(req, "export");
-  if (getProfile(company.toJSON()).freeMode) throw new HttpError(422, "datev_only_for_germany");
+  assertFeature(company.toJSON(), "datev");
   const url = new URL(req.url);
   const period = periodSchema.parse({ from: url.searchParams.get("from"), to: url.searchParams.get("to") });
   const incomplete = await reviewGuard(company.id, period, url);

@@ -135,6 +135,7 @@ export default function ReportsPage() {
       <div className="hidden print:block text-black">
         <h1 className="text-xl font-bold">{company.displayName}</h1>
         <p>{t("period")}: {validPeriod && `${fmtDate(period.from, language)} – ${fmtDate(period.to, language)}`} · {cur}</p>
+        {report?.rules && <RulesLine rules={report.rules} t={t} />}
         {incomplete > 0 && <p className="mt-2 border-2 border-black p-2 font-bold uppercase">{t("report_incomplete").replace("{n}", incomplete)}</p>}
       </div>
 
@@ -166,6 +167,7 @@ export default function ReportsPage() {
           {tab === "export" && canExport && <Exports period={period} t={t} profile={p} incomplete={incomplete} />}
         </div>
       )}
+      {report?.rules && <RulesLine rules={report.rules} t={t} />}
       <p className="text-xs text-slate-500">{t("disclaimer")}</p>
     </div>
   );
@@ -334,5 +336,15 @@ function Table({ rows, total, m }) {
       ))}
       {total && <div className="flex justify-between gap-4 pt-2 border-t border-white/10 font-bold text-white"><dt>{total[0]}</dt><dd>{m(total[1])}</dd></div>}
     </dl>
+  );
+}
+
+/** Rules version and the year whose legal values were applied (shown on screen and in print). */
+function RulesLine({ rules, t }) {
+  return (
+    <p className="text-xs text-slate-500 print:text-black">
+      {t("rules_version").replace("{v}", rules.version).replace("{y}", rules.validForYear)}
+      {rules.approximate && <> · {t("rules_approximate").replace("{y}", rules.requestedYear)}</>}
+    </p>
   );
 }

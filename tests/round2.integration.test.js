@@ -452,6 +452,20 @@ describe("6. smaller fixes", () => {
   });
 });
 
+describe("stage 1.1: feature matrix in the API", () => {
+  it("reports carry the rules version and the matrix; unavailable modules answer 403", async () => {
+    as("a@test.de");
+    const r = await report(companyA, "2026-06-01");
+    expect(r.data.rules).toMatchObject({ version: "DE-2026.1", validForYear: 2026 });
+    expect(r.data.features).toMatchObject({ ledger: "mandatory", euer: false, owner_accounts: "shareholder_loan" });
+    expect((await call(R.company.GET, { company: companyA })).data.profile.features.corporate_tax_info).toBe(true);
+    as("sa@test.de");
+    const c = await call(R.companies.POST, { method: "POST", body: { legalName: "Gamma", legalForm: "other", country: "SA", currency: "SAR", taxMode: "none" } });
+    const d = await call(R.datev.GET, { url: "/api/export/datev?from=2026-01-01&to=2026-01-31", company: c.data.id });
+    expect(d).toMatchObject({ status: 403, data: { error: "feature_not_available_for_profile", details: { feature: "datev" } } });
+  });
+});
+
 describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
   it("nothing of company A is readable or changeable by an outsider", async () => {
     as("a@test.de");
