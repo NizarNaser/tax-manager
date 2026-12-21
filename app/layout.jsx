@@ -83,6 +83,9 @@ export default function RootLayout({ children }) {
                 </a>
                 <Providers initialLanguage={lang}>
                     <Navbar />
+                    <div role="note" className="relative z-20 bg-yellow-500/15 border-b border-yellow-500/30 px-4 py-2 text-center text-xs sm:text-sm text-yellow-200 print:hidden">
+                        {I18N.beta_notice[LANG_INDEX[lang]]}
+                    </div>
                     <main id="main-content" className="flex-grow container mx-auto px-4 py-8 sm:px-6 lg:px-8 relative z-10">
                         {children}
                     </main>
