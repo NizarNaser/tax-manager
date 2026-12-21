@@ -35,6 +35,9 @@ export default function Navbar() {
   }, [open]);
 
   if (!session || pathname.startsWith("/print")) return null;
+  // modules depend on the legal form / tax mode (rules registry: features)
+  const ownerMode = company?.profile?.features?.owner_accounts;
+  const links = ownerMode ? [...LINKS.slice(0, 3), ["/owner", `nav_owner_${ownerMode}`], ...LINKS.slice(3)] : LINKS;
 
   const onCompanyChange = async (value) => {
     if (value === "new") { router.push("/onboarding?new=1"); return; }
@@ -82,7 +85,7 @@ export default function Navbar() {
             </Link>
 
             <div className="hidden lg:flex gap-6 items-center">
-              {LINKS.map(([href, key]) => (
+              {links.map(([href, key]) => (
                 <Link key={href} href={href} aria-current={pathname.startsWith(href) ? "page" : undefined}
                   className={`text-sm font-bold transition-colors ${pathname.startsWith(href) ? "text-yellow-500" : "text-slate-400 hover:text-white"}`}>
                   {t(key)}
@@ -119,7 +122,7 @@ export default function Navbar() {
         {...(!open && { inert: "" })}
       >
         <div className="p-6 flex flex-col gap-2">
-          {LINKS.map(([href, key]) => (
+          {links.map(([href, key]) => (
             <Link key={href} href={href} onClick={() => setOpen(false)} className="block px-4 py-3 text-slate-200 hover:bg-white/5 rounded-xl font-bold text-lg">
               {t(key)}
             </Link>

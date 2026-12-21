@@ -235,6 +235,34 @@ Booking.addHook("beforeUpdate", (b) => {
   }
 });
 
+// Private withdrawals/deposits, partner capital movements and shareholder loans. Never part of
+// the profit. Like bookings: no edits, no deletion; corrections by reversal (negated amount).
+export const OwnerTransaction = sequelize.define(
+  "OwnerTransaction",
+  {
+    companyId: { type: DataTypes.INTEGER, allowNull: false },
+    mode: { type: DataTypes.STRING(24), allowNull: false }, // private | partner_capital | shareholder_loan
+    kind: { type: DataTypes.STRING(24), allowNull: false }, // see ownerAccountKinds
+    partner: DataTypes.STRING(200),
+    date: { type: DataTypes.DATEONLY, allowNull: false },
+    amountCents: cents("amountCents"), // positive; negative only for reversals
+    description: DataTypes.STRING(500),
+    status: { type: DataTypes.ENUM("active", "reversed", "reversal"), allowNull: false, defaultValue: "active" },
+    reversesId: DataTypes.INTEGER,
+    reversedById: DataTypes.INTEGER,
+    lockedAt: DataTypes.DATE,
+    createdBy: DataTypes.INTEGER,
+  },
+  { indexes: [{ fields: ["companyId", "date"] }] }
+);
+OwnerTransaction.addHook("beforeDestroy", () => {
+  throw new Error("Owner transactions cannot be deleted (GoBD). Use a reversal.");
+});
+OwnerTransaction.addHook("beforeUpdate", (o) => {
+  const changed = (o.changed() || []).filter((f) => !["status", "reversedById", "lockedAt", "updatedAt"].includes(f));
+  if (changed.length) throw new Error("Owner transactions are immutable (GoBD). Use a reversal.");
+});
+
 export const Upload = sequelize.define(
   "Upload",
   {

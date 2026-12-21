@@ -1,6 +1,6 @@
 import { Op } from "sequelize";
 import { route, requireCompany, HttpError } from "../../../../lib/api/context";
-import { Booking, SalesInvoice, SalesInvoiceLine, Customer, AuditLog, Upload } from "../../../../models";
+import { Booking, SalesInvoice, SalesInvoiceLine, Customer, AuditLog, Upload, OwnerTransaction } from "../../../../models";
 import { GOBD_TABLES, gobdRows, toCsv, NUMERIC_COLUMNS } from "../../../../lib/exports";
 import { periodSchema } from "../../../../lib/validation";
 import { appendAudit } from "../../../../lib/audit";
@@ -23,6 +23,7 @@ export const GET = route(async (req) => {
     const ids = (await SalesInvoice.findAll({ where: { companyId: cid, status: { [Op.ne]: "draft" }, ...(between && { issueDate: between }) }, attributes: ["id"] })).map((i) => i.id);
     data = ids.length ? await SalesInvoiceLine.findAll({ where: { invoiceId: ids }, order: [["invoiceId", "ASC"], ["position", "ASC"]] }) : [];
   }
+  if (table === "owner_transactions") data = await OwnerTransaction.findAll({ where: { companyId: cid, ...(between && { date: between }) }, order: [["id", "ASC"]] });
   if (table === "customers") data = await Customer.findAll({ where: { companyId: cid }, order: [["id", "ASC"]] });
   if (table === "audit_log") data = await AuditLog.findAll({ where: { companyId: cid }, order: [["id", "ASC"]] });
   const rows = gobdRows(table, data.map((d) => ({ ...d.toJSON(), Upload: d.Upload })), company.currency);

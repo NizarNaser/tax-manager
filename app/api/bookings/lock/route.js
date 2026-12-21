@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import { z } from "zod";
 import { route, json, requireCompany, readJson } from "../../../../lib/api/context";
-import { Booking } from "../../../../models";
+import { Booking, OwnerTransaction } from "../../../../models";
 import { isoDate } from "../../../../lib/validation";
 import { appendAudit } from "../../../../lib/audit";
 
@@ -13,7 +13,11 @@ export const POST = route(async (req) => {
     { lockedAt: new Date() },
     { where: { companyId: company.id, lockedAt: null, docDate: { [Op.lte]: to } }, hooks: false }
   );
-  await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "booking", entityId: null, action: "lock_period", changes: { to, count } });
+  const [ownerCount] = await OwnerTransaction.update(
+    { lockedAt: new Date() },
+    { where: { companyId: company.id, lockedAt: null, date: { [Op.lte]: to } }, hooks: false }
+  );
+  await appendAudit({ companyId: company.id, userId: user.id, userEmail: user.email, entity: "booking", entityId: null, action: "lock_period", changes: { to, count, ownerCount } });
   return json({ ok: true, count });
 });
 

@@ -125,6 +125,8 @@ beforeAll(async () => {
     gobd: await import("../app/api/export/gobd/route.js"),
     datev: await import("../app/api/export/datev/route.js"),
     categories: await import("../app/api/v1/categories/route.js"),
+    owner: await import("../app/api/v1/owner-transactions/route.js"),
+    ownerReverse: await import("../app/api/v1/owner-transactions/[id]/reverse/route.js"),
     audit: await import("../app/api/audit/route.js"),
     models: await import("../models/index.js"),
     uploadsLib: await import("../lib/uploads.js"),
@@ -508,6 +510,57 @@ describe("stage 1.2: categories", () => {
   });
 });
 
+describe("stage 1.3: owner accounts", () => {
+  it("sole trader: private withdrawals/deposits are not part of the profit and can only be reversed", async () => {
+    as("i@test.de");
+    const before = (await report(companyI, "2026-03-01")).data.euer.profit;
+    const w = await call(R.owner.POST, { method: "POST", body: { kind: "withdrawal", date: "2026-03-10", amount: "1.200,00", description: "Miete privat" }, company: companyI });
+    expect(w.status).toBe(201);
+    expect(w.data).toMatchObject({ mode: "private", kind: "withdrawal", amountCents: 120000, partner: null });
+    expect((await call(R.owner.POST, { method: "POST", body: { kind: "deposit", date: "2026-03-12", amount: "500" }, company: companyI })).status).toBe(201);
+    for (const bad of [{ kind: "loan_received", date: "2026-03-10", amount: "1" }, { kind: "deposit", date: "2026-03-10", amount: "-5" }, { kind: "deposit", date: "2026-03-10", amount: "0" }, { kind: "deposit", date: "2031-01-01", amount: "5" }]) {
+      expect((await call(R.owner.POST, { method: "POST", body: bad, company: companyI })).status, JSON.stringify(bad)).toBe(400);
+    }
+    const r = await report(companyI, "2026-03-01");
+    expect(r.data.euer.profit).toBe(before);
+    expect(r.data.ownerAccounts).toMatchObject({ mode: "private", totals: { withdrawal: 120000, deposit: 50000 }, euerLines: { 122: 120000, 123: 50000 } });
+    const list = await call(R.owner.GET, { url: "/api/v1/owner-transactions?from=2026-03-01&to=2026-03-31", company: companyI });
+    expect(list.data.summary.partners[0].balanceCents).toBe(50000 - 120000);
+    expect(list.data.transactions).toHaveLength(2);
+    // reversal instead of edit/delete; the model refuses changes
+    const rev = await call(R.ownerReverse.POST, { method: "POST", params: { id: w.data.id }, body: {}, company: companyI });
+    expect(rev).toMatchObject({ status: 201, data: { status: "reversal", amountCents: -120000, reversesId: w.data.id } });
+    expect((await call(R.ownerReverse.POST, { method: "POST", params: { id: w.data.id }, body: {}, company: companyI })).data.error).toBe("already_reversed");
+    expect((await report(companyI, "2026-03-01")).data.ownerAccounts.totals.withdrawal).toBe(0);
+    const row = await R.models.OwnerTransaction.findByPk(w.data.id);
+    await expect(row.update({ amountCents: 1 })).rejects.toThrow(/immutable/);
+    await expect(row.destroy()).rejects.toThrow();
+    const gobd = await call(R.gobd.GET, { url: "/api/export/gobd?table=owner_transactions", company: companyI });
+    expect(gobd.status).toBe(200);
+    expect(gobd.data).toContain("Miete privat");
+  });
+  it("GmbH: shareholder loans with a name, no private withdrawals; viewer cannot write", async () => {
+    as("a@test.de");
+    expect((await call(R.owner.POST, { method: "POST", body: { kind: "withdrawal", date: "2026-03-10", amount: "100" }, company: companyA })).status).toBe(400);
+    expect((await call(R.owner.POST, { method: "POST", body: { kind: "loan_received", date: "2026-03-10", amount: "100" }, company: companyA })).status).toBe(400);
+    const l = await call(R.owner.POST, { method: "POST", body: { kind: "loan_received", partner: "Anna Alpha", date: "2026-03-10", amount: "20000" }, company: companyA });
+    expect(l.data).toMatchObject({ mode: "shareholder_loan", partner: "Anna Alpha" });
+    const r = await report(companyA, "2026-03-01");
+    expect(r.data.ownerAccounts.partners).toEqual([{ partner: "Anna Alpha", inflowCents: 2000000, outflowCents: 0, balanceCents: 2000000 }]);
+    expect(r.data.ownerAccounts.euerLines).toEqual({});
+    await call(R.members.POST, { method: "POST", body: { email: "view-a@test.de", role: "viewer" }, company: companyA });
+    as("view-a@test.de");
+    expect((await call(R.owner.GET, { company: companyA })).status).toBe(200);
+    expect((await call(R.owner.POST, { method: "POST", body: { kind: "loan_repaid", partner: "Anna Alpha", date: "2026-03-11", amount: "1" }, company: companyA })).status).toBe(403);
+  });
+  it("not available outside Germany (403)", async () => {
+    as("sa@test.de");
+    const me = await call(R.me.GET);
+    const id = me.data.companies[0].id;
+    expect((await call(R.owner.GET, { company: id })).data.error).toBe("feature_not_available_for_profile");
+  });
+});
+
 describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
   it("nothing of company A is readable or changeable by an outsider", async () => {
     as("a@test.de");
@@ -519,7 +572,7 @@ describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
       return fd;
     };
     const upKey = (await call(R.uploads.POST, { method: "POST", form: await upFd(), company: companyA })).data.url.replace("/api/uploads/", "");
-    const counts = async () => Promise.all([R.models.Booking.count({ where: { companyId: companyA } }), R.models.SalesInvoice.count({ where: { companyId: companyA } }), R.models.Customer.count({ where: { companyId: companyA } }), R.models.Membership.count({ where: { companyId: companyA } })]);
+    const counts = async () => Promise.all([R.models.Booking.count({ where: { companyId: companyA } }), R.models.SalesInvoice.count({ where: { companyId: companyA } }), R.models.Customer.count({ where: { companyId: companyA } }), R.models.Membership.count({ where: { companyId: companyA } }), R.models.OwnerTransaction.count({ where: { companyId: companyA } })]);
     const before = await counts();
 
     const q = "from=2026-01-01&to=2026-12-31";
@@ -563,6 +616,9 @@ describe("7. non-members get 403/404 on every company-scoped endpoint", () => {
       ["GET categories", R.categories.GET, {}],
       ["POST categories", R.categories.POST, { method: "POST", body: { type: "expense", label: "X", base: "other" } }],
       ["PUT categories", R.categories.PUT, { method: "PUT", body: { key: "c_1", archived: true } }],
+      ["GET owner", R.owner.GET, {}],
+      ["POST owner", R.owner.POST, { method: "POST", body: { kind: "loan_received", partner: "X", date: "2026-03-10", amount: "1" } }],
+      ["POST owner reverse", R.ownerReverse.POST, { method: "POST", params: { id: 1 }, body: {} }],
       ["POST select", R.select.POST, { method: "POST", body: { companyId: companyA } }],
     ];
     // outsider with an own company (explicitly selecting A) and outsider without any company

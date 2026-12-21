@@ -161,7 +161,7 @@ export default function ReportsPage() {
           )}
           {report.ustva?.unclassified?.count > 0 && <Notice color="red">{t("ustva_unclassified").replace("{n}", report.ustva.unclassified.count)}</Notice>}
 
-          {tab === "euer" && report.euer && <Euer e={report.euer} m={m} t={t} profile={p} company={company} />}
+          {tab === "euer" && report.euer && <Euer e={report.euer} m={m} t={t} profile={p} company={company} owner={report.ownerAccounts} />}
           {tab === "ustva" && report.ustva?.available && <Ustva u={report.ustva} m={m} t={t} />}
           {tab === "journal" && <Journal rows={report.journal} m={m} t={t} language={language} company={company} />}
           {tab === "corporate" && report.corporate && <Corporate c={report.corporate} m={m} t={t} />}
@@ -185,7 +185,7 @@ function euerRows(e, t) {
   return rows;
 }
 
-function Euer({ e, m, t, profile, company }) {
+function Euer({ e, m, t, profile, company, owner }) {
   if (e.count === 0 && e.unpaidCount === 0) return <EmptyState>{t("no_data_period")}</EmptyState>;
   return (
     <Card>
@@ -217,6 +217,18 @@ function Euer({ e, m, t, profile, company }) {
       <div className="mt-6 pt-4 border-t border-white/10 flex justify-between text-xl font-black text-white">
         <span>{profile.euerAllowed ? t("profit") : t("surplus_preliminary")}</span><span>{m(e.profit)}</span>
       </div>
+      {owner && Object.values(owner.totals).some(Boolean) && (
+        <section className="mt-6 rounded-2xl border border-white/10 p-4 text-sm text-slate-300">
+          <h3 className="font-bold text-white mb-2">{t(`owner_title_${owner.mode}`)}</h3>
+          <ul className="space-y-1">
+            {Object.entries(owner.totals).filter(([, v]) => v).map(([k, v]) => {
+              const kz = owner.euerLines && Object.entries(owner.euerLines).length ? { withdrawal: "122", deposit: "123" }[k] : null;
+              return <li key={k} className="flex justify-between"><span>{t(`owner_kind_${k}`)}{kz && owner.euerLines[kz] ? ` (Kz ${kz})` : ""}</span><span>{m(v)}</span></li>;
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-slate-500">{t("owner_not_profit")}</p>
+        </section>
+      )}
       {profile.euerAllowed && Object.keys(e.euerLines || {}).length > 0 && (
         <details className="mt-6 text-sm">
           <summary className="cursor-pointer font-bold text-slate-300">{t("euer_lines_title")}</summary>
@@ -312,7 +324,7 @@ function Exports({ period, t, profile, incomplete }) {
   const blocked = incomplete > 0 && !accept;
   const q = `from=${period.from}&to=${period.to}${incomplete > 0 && accept ? "&confirmIncomplete=1" : ""}`;
   const linkCls = `px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10 ${blocked ? "pointer-events-none opacity-40" : ""}`;
-  const tables = ["bookings", "invoices", "invoice_lines", "customers", "audit_log"];
+  const tables = ["bookings", "invoices", "invoice_lines", ...(profile.features?.owner_accounts ? ["owner_transactions"] : []), "customers", "audit_log"];
   return (
     <Card className="space-y-6">
       {incomplete > 0 && (
